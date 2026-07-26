@@ -1,6 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Import CSV{% endblock %}
 {% block content %}
-  <h1>Import CSV</h1>
-  <p>CSV import form goes here later.</p>
+  <h1>Import your statement</h1>
+  <p>SubTrack reads a transaction file you export yourself; it never connects to your bank.</p>
+
+  <div class="card">
+    <h2>How to get your CSV</h2>
+    <ol>
+      <li>Log into your bank's website or app (the website usually has the export option).</li>
+      <li>Open the account you pay subscriptions from and go to <strong>Transactions</strong>.</li>
+      <li>Choose <strong>Export</strong> or <strong>Download</strong> and pick the <strong>CSV</strong> format.
+          <span class="muted">(In Revolut this is the <strong>Excel</strong> option, which downloads as a CSV.)</span></li>
+      <li>Save the file, then upload it below.</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h2>Recommended date range</h2>
+    <p>Export the <strong>last 6 months</strong> (at least 3). A subscription only shows up once
+       there are a few repeated charges, so a longer range detects more; go back
+       <strong>12 months</strong> if you want to catch yearly subscriptions.</p>
+  </div>
+
+  <div class="card">
+    <h2>What the file needs</h2>
+    <p>Any bank CSV works as long as it has a <strong>date</strong>, a <strong>description</strong>
+       and an <strong>amount</strong> column. Extra columns are ignored.</p>
+  </div>
+
+  <p class="muted">Upload form coming next.</p>
 {% endblock %}

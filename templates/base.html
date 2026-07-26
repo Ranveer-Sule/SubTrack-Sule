@@ -8,12 +8,26 @@
     </head>
     <body>
         <nav>
-            <a href="{{ url_for('dashboard') }}">Dashboard</a>
-            <a href="{{ url_for('subscriptions') }}">Subscriptions</a>
-            <a href="{{ url_for('import_csv') }}">Import CSV</a>
-            <a href="{{ url_for('logout') }}">Logout</a>
+            {% if session.user_id %}
+                <a href="{{ url_for('dashboard') }}">Dashboard</a>
+                <a href="{{ url_for('subscriptions') }}">Subscriptions</a>
+                <a href="{{ url_for('import_csv') }}">Import CSV</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            {% else %}
+                <a href="{{ url_for('login') }}">Login</a>
+                <a href="{{ url_for('register') }}">Register</a>
+            {% endif %}
         </nav>
         <main>
+            {% with messages = get_flashed_messages() %}
+                {% if messages %}
+                    <ul class="flashes">
+                        {% for message in messages %}
+                            <li>{{ message }}</li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            {% endwith %}
             {% block content %}{% endblock %}
         </main>
     </body>

@@ -1,6 +1,16 @@
 {% extends "base.html" %}
 {% block title %}Login{% endblock %}
 {% block content %}
-  <h1>Login / Register</h1>
-  <p>Username and password form goes here later.</p>
+  <h1>Log in</h1>
+  <form method="post" action="{{ url_for('login') }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" required autofocus>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" required>
+
+    <button type="submit">Log in</button>
+  </form>
+  <p>No account yet? <a href="{{ url_for('register') }}">Register</a></p>
 {% endblock %}

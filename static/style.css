@@ -1,34 +1,20 @@
-/* ==========================================================================
-   SubTrack — base stylesheet
-   Dark, card-based theme. Colours chosen for WCAG AA contrast.
-
-   Contents
-     1. Design tokens (variables)
-     2. Base / reset
-     3. Navigation
-     4. Layout (main + page heading)
-     5. Components (card, stat, alert, buttons, forms)
-     6. Accessibility
-     7. Responsive
-   ========================================================================== */
-
-
 /* 1. Design tokens ======================================================== */
 :root {
     /* Surfaces */
-    --bg:           #0d1117;   /* page background */
-    --surface:      #161b22;   /* cards / nav */
-    --surface-2:    #1c2230;   /* raised elements, inputs */
-    --border:       #2a313c;   /* hairlines */
+    --bg:           #171a21;   /* page background */
+    --surface:      #232833;   /* cards / nav (panel) */
+    --surface-2:    #2b3240;   /* raised elements, inputs (panel-2) */
+    --border:       #3d4654;   /* hairlines */
 
     /* Text */
-    --text:         #e6edf3;   /* primary */
-    --text-muted:   #9aa7b4;   /* secondary */
+    --text:         #f5f7fa;   /* primary */
+    --text-muted:   #b6c0cc;   /* secondary */
 
-    /* Accent — a "savings" green */
-    --accent:       #3fb950;
-    --accent-hover: #56d364;
-    --accent-soft:  rgba(63, 185, 80, 0.14);
+    /* Accent — light blue */
+    --accent:       #8fd3ff;
+    --accent-hover: #b3e2ff;
+    --accent-ink:   #07121d;   /* text on accent (blue-dark) */
+    --accent-soft:  rgba(143, 211, 255, 0.16);
 
     /* Feedback */
     --warn:         #e3b341;   /* alerts / flags */
@@ -80,7 +66,7 @@ nav {
     align-items: center;
     gap: 0.35rem;
     padding: 0.75rem 1.25rem;
-    background-color: rgba(22, 27, 34, 0.9);
+    background-color: rgba(23, 26, 33, 0.9);
     backdrop-filter: blur(8px);
     border-bottom: 1px solid var(--border);
 }
@@ -152,6 +138,21 @@ main p {
     margin-top: 0;
 }
 
+.card ol,
+.card ul {
+    margin: 0;
+    padding-left: 1.25rem;
+}
+
+.card li {
+    margin: 0.35rem 0;
+}
+
+/* Muted helper text */
+.muted {
+    color: var(--text-muted);
+}
+
 /* Stat — big number, e.g. monthly spend --------------------------------- */
 .stat {
     font-size: 2.2rem;
@@ -193,7 +194,7 @@ input[type="submit"] {
     padding: 0.55rem 1.1rem;
     font: inherit;
     font-weight: 600;
-    color: #0d1117;
+    color: var(--accent-ink);
     background-color: var(--accent);
     border: 1px solid transparent;
     border-radius: var(--radius-sm);
@@ -223,7 +224,21 @@ button:active {
     background-color: var(--border);
 }
 
+/* Flash messages --------------------------------------------------------- */
+.flashes {
+    margin: 0 0 1.5rem;
+    padding: 0.85rem 1rem 0.85rem 2.25rem;
+    list-style-position: inside;
+    background-color: var(--warn-soft);
+    border-left: 3px solid var(--warn);
+    border-radius: var(--radius-sm);
+}
+
 /* Forms ------------------------------------------------------------------ */
+form {
+    max-width: 380px;
+}
+
 label {
     display: block;
     margin-bottom: 0.3rem;

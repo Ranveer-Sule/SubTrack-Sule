@@ -1,0 +1,17 @@
+# Secrets — must never be committed (session signing key)
+instance/
+
+# Database — contains user accounts / financial data
+database/subtrack.db
+*.db
+
+# Python
+__pycache__/
+*.pyc
+
+# Virtual environment
+.venv/
+venv/
+
+# macOS
+.DS_Store
