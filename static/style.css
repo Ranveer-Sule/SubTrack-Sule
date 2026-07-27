@@ -153,12 +153,73 @@ main p {
     color: var(--text-muted);
 }
 
+/* Row of stat cards on the dashboard */
+.stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    margin-bottom: var(--gap);
+}
+
+.stats .card {
+    flex: 1;
+    min-width: 160px;
+    margin-bottom: 0;
+}
+
 /* Stat — big number, e.g. monthly spend --------------------------------- */
 .stat {
     font-size: 2.2rem;
     font-weight: 700;
     letter-spacing: -0.02em;
     color: var(--text);
+}
+
+/* Spend-by-category bar chart ------------------------------------------- */
+.bar-row {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin: 0.55rem 0;
+}
+
+.bar-label {
+    flex: 0 0 8rem;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+}
+
+.bar {
+    flex: 1;
+    height: 12px;
+    border: none;
+    border-radius: 999px;
+    background-color: var(--surface-2);
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* Browsers draw progress bars themselves, so the track and the filled part
+   need these browser-specific selectors. */
+.bar::-webkit-progress-bar {
+    background-color: var(--surface-2);
+    border-radius: 999px;
+}
+
+.bar::-webkit-progress-value {
+    background-color: var(--accent);
+    border-radius: 999px;
+}
+
+.bar::-moz-progress-bar {
+    background-color: var(--accent);
+    border-radius: 999px;
+}
+
+.bar-value {
+    flex: 0 0 5rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .stat small {

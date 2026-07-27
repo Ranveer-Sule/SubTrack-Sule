@@ -1,8 +1,35 @@
 {% extends "base.html" %}
-
 {% block title %}Dashboard{% endblock %}
-
 {% block content %}
-    <h1>Welcome to the Dashboard</h1>
-    <p>Here you can manage your subscriptions and view your data.</p>
+  <h1>Dashboard</h1>
+
+  <div class="stats">
+    <div class="card">
+      <p class="stat">${{ "%.2f"|format(monthly) }}<small>per month</small></p>
+    </div>
+    <div class="card">
+      <p class="stat">${{ "%.2f"|format(annual) }}<small>per year</small></p>
+    </div>
+    <div class="card">
+      <p class="stat">{{ active_count }}<small>active subscription{{ '' if active_count == 1 else 's' }}</small></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Spend by category</h2>
+    <p class="muted">Monthly cost, largest first.</p>
+    {% if categories %}
+      {% for cat, amount in categories %}
+      <div class="bar-row">
+        <span class="bar-label">{{ cat }}</span>
+        <progress class="bar" value="{{ amount }}" max="{{ max_category }}"></progress>
+        <span class="bar-value">${{ "%.2f"|format(amount) }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p>No active subscriptions yet. <a href="{{ url_for('add_subscription') }}">Add one</a> to see your spending.</p>
+    {% endif %}
+  </div>
+
+  <p class="muted">Waste alerts and upcoming renewals are coming next.</p>
 {% endblock %}

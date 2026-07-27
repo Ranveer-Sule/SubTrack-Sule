@@ -79,6 +79,9 @@ def valid_password(password):
 CYCLES = ["weekly", "monthly", "quarterly", "annually"]
 STATUSES = ["active", "cancelled", "trial"]
 
+# How many times each cycle is charged in a month, used to compare costs fairly.
+CYCLE_TO_MONTHLY = {"weekly": 52 / 12, "monthly": 1, "quarterly": 1 / 3, "annually": 1 / 12}
+
 
 def read_subscription_form():
     values = {
@@ -163,7 +166,25 @@ def logout():
 def dashboard():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    return render_template("dashboard.html")
+
+    subs = db.get_subscriptions_by_user(session["user_id"])
+    monthly = 0.0
+    by_category = {}
+    active_count = 0
+    for s in subs:
+        if s["status"] == "cancelled":
+            continue
+        monthly_cost = s["cost"] * CYCLE_TO_MONTHLY.get(s["billingCycle"], 1)
+        monthly += monthly_cost
+        by_category[s["category"]] = by_category.get(s["category"], 0) + monthly_cost
+        active_count += 1
+
+    categories = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
+    max_category = categories[0][1] if categories else 0
+
+    return render_template("dashboard.html", monthly=monthly, annual=monthly * 12,
+                           active_count=active_count, categories=categories,
+                           max_category=max_category)
 
 
 @app.route("/subscriptions")
