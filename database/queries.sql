@@ -3,3 +3,22 @@ CREATE TABLE IF NOT EXISTS users (
     username     TEXT    NOT NULL UNIQUE,
     passwordHash TEXT    NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS subscriptions (
+    subID        INTEGER PRIMARY KEY AUTOINCREMENT,
+    userID       INTEGER NOT NULL,
+    name         TEXT    NOT NULL,
+    cost         REAL    NOT NULL,
+    billingCycle TEXT    NOT NULL,
+    category     TEXT    NOT NULL,
+    startDate    TEXT,
+    status       TEXT    NOT NULL,
+    FOREIGN KEY (userID) REFERENCES users(userID)
+);
+
+CREATE TABLE IF NOT EXISTS merchants (
+    merchantKey  TEXT PRIMARY KEY,
+    serviceName  TEXT NOT NULL,
+    category     TEXT NOT NULL,
+    typicalCycle TEXT NOT NULL
+);

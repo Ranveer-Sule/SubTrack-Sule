@@ -239,6 +239,19 @@ form {
     max-width: 380px;
 }
 
+/* Row of Edit / Delete actions on a subscription card */
+.actions {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin-top: 1rem;
+}
+
+form.inline {
+    max-width: none;
+    margin: 0;
+}
+
 label {
     display: block;
     margin-bottom: 0.3rem;

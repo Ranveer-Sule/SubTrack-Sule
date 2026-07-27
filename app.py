@@ -76,6 +76,44 @@ def valid_password(password):
     return has_upper and has_lower and has_digit and has_symbol
 
 
+CYCLES = ["weekly", "monthly", "quarterly", "annually"]
+STATUSES = ["active", "cancelled", "trial"]
+
+
+def read_subscription_form():
+    values = {
+        "name": request.form.get("name", "").strip(),
+        "cost": request.form.get("cost", "").strip(),
+        "billingCycle": request.form.get("billing_cycle", ""),
+        "category": request.form.get("category", "").strip(),
+        "startDate": request.form.get("start_date", "").strip(),
+        "status": request.form.get("status", "active"),
+    }
+    try:
+        cost = float(values["cost"].replace("$", "").replace(",", ""))
+    except ValueError:
+        cost = None
+
+    error = None
+    if not values["name"]:
+        error = "Name is required."
+    elif cost is None or cost <= 0:
+        error = "Cost must be a number greater than 0."
+    elif values["billingCycle"] not in CYCLES:
+        error = "Choose a billing cycle."
+    elif values["status"] not in STATUSES:
+        error = "Choose a status."
+    else:
+        # If the category is blank, fill it from the merchant dictionary.
+        if not values["category"]:
+            merchant = db.get_merchant_by_name(values["name"])
+            if merchant:
+                values["category"] = merchant["category"]
+        if not values["category"]:
+            error = "Category is required."
+    return values, cost, error
+
+
 @app.route("/register", methods=["GET", "POST"])
 def register():
     if request.method == "POST":
@@ -132,7 +170,68 @@ def dashboard():
 def subscriptions():
     if "user_id" not in session:
         return redirect(url_for("login"))
-    return render_template("subscriptions.html")
+    subs = db.get_subscriptions_by_user(session["user_id"])
+    return render_template("subscriptions.html", subscriptions=subs)
+
+
+@app.route("/subscriptions/add", methods=["GET", "POST"])
+def add_subscription():
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    if request.method == "POST":
+        values, cost, error = read_subscription_form()
+        if error:
+            flash(error)
+            return render_template("subscription_form.html", action="Add",
+                                   subscription=values, merchants=db.get_all_merchants(),
+                                   cycles=CYCLES, statuses=STATUSES)
+        db.create_subscription(session["user_id"], values["name"], cost,
+                               values["billingCycle"], values["category"],
+                               values["startDate"], values["status"])
+        flash("Subscription added.")
+        return redirect(url_for("subscriptions"))
+
+    return render_template("subscription_form.html", action="Add",
+                           subscription=None, merchants=db.get_all_merchants(),
+                           cycles=CYCLES, statuses=STATUSES)
+
+
+@app.route("/subscriptions/edit/<int:sub_id>", methods=["GET", "POST"])
+def edit_subscription(sub_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+
+    subscription = db.get_subscription(sub_id, session["user_id"])
+    if subscription is None:
+        flash("Subscription not found.")
+        return redirect(url_for("subscriptions"))
+
+    if request.method == "POST":
+        values, cost, error = read_subscription_form()
+        if error:
+            flash(error)
+            return render_template("subscription_form.html", action="Edit",
+                                   subscription=values, merchants=db.get_all_merchants(),
+                                   cycles=CYCLES, statuses=STATUSES)
+        db.update_subscription(sub_id, session["user_id"], values["name"], cost,
+                               values["billingCycle"], values["category"],
+                               values["startDate"], values["status"])
+        flash("Subscription updated.")
+        return redirect(url_for("subscriptions"))
+
+    return render_template("subscription_form.html", action="Edit",
+                           subscription=subscription, merchants=db.get_all_merchants(),
+                           cycles=CYCLES, statuses=STATUSES)
+
+
+@app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])
+def delete_subscription(sub_id):
+    if "user_id" not in session:
+        return redirect(url_for("login"))
+    db.delete_subscription(sub_id, session["user_id"])
+    flash("Subscription deleted.")
+    return redirect(url_for("subscriptions"))
 
 
 @app.route("/import")
@@ -151,4 +250,6 @@ def review():
 
 if __name__ == "__main__":
     # ssl_context="adhoc" serves over HTTPS with a self-signed certificate.
-    app.run(debug=True, port=5000, ssl_context="adhoc")
+    # threaded=True handles several browser connections at once (without it the
+    # dev server serves one at a time and pages can hang or time out).
+    app.run(debug=True, port=5500, ssl_context="adhoc", threaded=True)

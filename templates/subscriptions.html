@@ -1,6 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Subscriptions{% endblock %}
 {% block content %}
-  <h1>Manage Subscriptions</h1>
-  <p>Here you can see all of your subscriptions.</p>
+  <h1>Your subscriptions</h1>
+  <p><a class="btn" href="{{ url_for('add_subscription') }}">Add subscription</a></p>
+
+  {% if subscriptions %}
+    {% for s in subscriptions %}
+    <div class="card">
+      <h2>{{ s.name }}</h2>
+      <p>${{ "%.2f"|format(s.cost) }} {{ s.billingCycle }} · {{ s.category }} · {{ s.status }}</p>
+      {% if s.startDate %}<p class="muted">Started {{ s.startDate }}</p>{% endif %}
+
+      <div class="actions">
+        <a class="btn btn-secondary" href="{{ url_for('edit_subscription', sub_id=s.subID) }}">Edit</a>
+        <form method="post" action="{{ url_for('delete_subscription', sub_id=s.subID) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button type="submit" class="btn btn-secondary">Delete</button>
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  {% else %}
+    <p>You have no subscriptions yet. Add one above.</p>
+  {% endif %}
 {% endblock %}
