@@ -2,12 +2,16 @@ import os
 import secrets
 import bcrypt
 from flask import (
-    Flask, render_template, request, redirect, url_for, session, flash, abort
+    Flask, render_template, request, redirect, url_for, session, flash, abort, g
 )
 
 import db
+import detect
 
 app = Flask(__name__)
+
+# Refuse uploads bigger than 2 MB, which is far larger than a year of statements.
+app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024
 
 
 # Read the session secret key from a file, or make one the first time.
@@ -44,6 +48,16 @@ def csrf_protect():
         form_token = request.form.get("csrf_token", "")
         if not secrets.compare_digest(form_token, session["csrf_token"]):
             abort(400)
+
+
+# The cookie only holds a random session ID. The user it belongs to, and
+# whether it has expired, are looked up in the database on every request.
+@app.before_request
+def load_user():
+    g.user_id = None
+    session_id = session.get("session_id")
+    if session_id:
+        g.user_id = db.is_valid_session(session_id)
 
 
 # Security headers added to every response.
@@ -146,9 +160,9 @@ def login():
 
         user = db.get_user_by_username(username)
         if user and bcrypt.checkpw(password.encode(), user["passwordHash"].encode()):
+            db.clear_expired_sessions()
             session.clear()
-            session["user_id"] = user["userID"]
-            session["username"] = user["username"]
+            session["session_id"] = db.create_session(user["userID"])
             return redirect(url_for("dashboard"))
 
         flash("Incorrect username or password.")
@@ -158,16 +172,19 @@ def login():
 
 @app.route("/logout")
 def logout():
+    session_id = session.get("session_id")
+    if session_id:
+        db.destroy_session(session_id)
     session.clear()
     return redirect(url_for("login"))
 
 
 @app.route("/dashboard")
 def dashboard():
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
 
-    subs = db.get_subscriptions_by_user(session["user_id"])
+    subs = db.get_subscriptions_by_user(g.user_id)
     monthly = 0.0
     by_category = {}
     active_count = 0
@@ -189,15 +206,15 @@ def dashboard():
 
 @app.route("/subscriptions")
 def subscriptions():
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
-    subs = db.get_subscriptions_by_user(session["user_id"])
+    subs = db.get_subscriptions_by_user(g.user_id)
     return render_template("subscriptions.html", subscriptions=subs)
 
 
 @app.route("/subscriptions/add", methods=["GET", "POST"])
 def add_subscription():
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
 
     if request.method == "POST":
@@ -207,7 +224,7 @@ def add_subscription():
             return render_template("subscription_form.html", action="Add",
                                    subscription=values, merchants=db.get_all_merchants(),
                                    cycles=CYCLES, statuses=STATUSES)
-        db.create_subscription(session["user_id"], values["name"], cost,
+        db.create_subscription(g.user_id, values["name"], cost,
                                values["billingCycle"], values["category"],
                                values["startDate"], values["status"])
         flash("Subscription added.")
@@ -220,10 +237,10 @@ def add_subscription():
 
 @app.route("/subscriptions/edit/<int:sub_id>", methods=["GET", "POST"])
 def edit_subscription(sub_id):
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
 
-    subscription = db.get_subscription(sub_id, session["user_id"])
+    subscription = db.get_subscription(sub_id, g.user_id)
     if subscription is None:
         flash("Subscription not found.")
         return redirect(url_for("subscriptions"))
@@ -235,7 +252,7 @@ def edit_subscription(sub_id):
             return render_template("subscription_form.html", action="Edit",
                                    subscription=values, merchants=db.get_all_merchants(),
                                    cycles=CYCLES, statuses=STATUSES)
-        db.update_subscription(sub_id, session["user_id"], values["name"], cost,
+        db.update_subscription(sub_id, g.user_id, values["name"], cost,
                                values["billingCycle"], values["category"],
                                values["startDate"], values["status"])
         flash("Subscription updated.")
@@ -248,25 +265,118 @@ def edit_subscription(sub_id):
 
 @app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])
 def delete_subscription(sub_id):
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
-    db.delete_subscription(sub_id, session["user_id"])
+    db.delete_subscription(sub_id, g.user_id)
     flash("Subscription deleted.")
     return redirect(url_for("subscriptions"))
 
 
-@app.route("/import")
+@app.route("/import", methods=["GET", "POST"])
 def import_csv():
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
+
+    if request.method == "POST":
+        upload = request.files.get("csv_file")
+
+        if request.form.get("consent") != "yes":
+            flash("Please tick the box to confirm how your file is used.")
+            return render_template("import.html")
+        if upload is None or upload.filename == "":
+            flash("Choose a CSV file to upload.")
+            return render_template("import.html")
+        if not upload.filename.lower().endswith(".csv"):
+            flash("That file is not a CSV.")
+            return render_template("import.html")
+
+        # The file is read into memory only. The individual transactions are
+        # never written to the database or saved to disk.
+        try:
+            file_text = upload.read().decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("That file could not be read as text.")
+            return render_template("import.html")
+
+        transactions, error = detect.read_transactions(file_text)
+        if error:
+            flash(error)
+            return render_template("import.html")
+        if not transactions:
+            flash("No transactions could be read from that file.")
+            return render_template("import.html")
+
+        spending = detect.spending_only(transactions)
+        found = detect.detect_recurring(spending, db.get_all_merchants())
+
+        # Leave out anything the user already tracks.
+        already_tracked = []
+        for sub in db.get_subscriptions_by_user(g.user_id):
+            already_tracked.append(sub["name"].lower())
+        candidates = []
+        for candidate in found:
+            if candidate["name"].lower() not in already_tracked:
+                candidates.append(candidate)
+
+        if not candidates:
+            flash("No new recurring charges were found in that file.")
+            return render_template("import.html")
+
+        return render_template("review.html", candidates=candidates,
+                               checked=len(transactions), cycles=CYCLES)
+
     return render_template("import.html")
 
 
-@app.route("/review")
+@app.route("/review", methods=["GET", "POST"])
 def review():
-    if "user_id" not in session:
+    if g.user_id is None:
         return redirect(url_for("login"))
-    return render_template("review.html")
+    # Nothing is held between requests, so there is no review page to return to.
+    if request.method == "GET":
+        return redirect(url_for("import_csv"))
+
+    try:
+        total = int(request.form.get("total", "0"))
+    except ValueError:
+        total = 0
+    if total < 0 or total > 200:
+        abort(400)
+
+    saved = 0
+    for index in range(total):
+        if request.form.get("include_" + str(index)) != "yes":
+            continue
+
+        name = request.form.get("name_" + str(index), "").strip()
+        category = request.form.get("category_" + str(index), "").strip()
+        cycle = request.form.get("cycle_" + str(index), "")
+        start_date = request.form.get("start_" + str(index), "").strip()
+        try:
+            cost = float(request.form.get("cost_" + str(index), ""))
+        except ValueError:
+            continue
+
+        if not name or cost <= 0 or cycle not in CYCLES:
+            continue
+        if not category:
+            category = "Uncategorised"
+
+        db.create_subscription(g.user_id, name, cost, cycle,
+                               category, start_date, "active")
+        saved += 1
+
+    if saved == 0:
+        flash("Nothing was saved.")
+    else:
+        flash("Saved " + str(saved) + " subscription" + ("" if saved == 1 else "s") + ".")
+    return redirect(url_for("subscriptions"))
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    flash("That file is too large. Export a shorter date range.")
+    return redirect(url_for("import_csv"))
 
 
 if __name__ == "__main__":

@@ -4,15 +4,28 @@ CREATE TABLE IF NOT EXISTS users (
     passwordHash TEXT    NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS sessions (
+    sessionID TEXT    PRIMARY KEY,
+    userID    INTEGER NOT NULL,
+    createdAt TEXT    NOT NULL,
+    expiresAt TEXT    NOT NULL,
+    FOREIGN KEY (userID) REFERENCES users(userID)
+);
+
 CREATE TABLE IF NOT EXISTS subscriptions (
-    subID        INTEGER PRIMARY KEY AUTOINCREMENT,
-    userID       INTEGER NOT NULL,
-    name         TEXT    NOT NULL,
-    cost         REAL    NOT NULL,
-    billingCycle TEXT    NOT NULL,
-    category     TEXT    NOT NULL,
-    startDate    TEXT,
-    status       TEXT    NOT NULL,
+    subID             INTEGER PRIMARY KEY AUTOINCREMENT,
+    userID            INTEGER NOT NULL,
+    name              TEXT    NOT NULL,
+    cost              REAL    NOT NULL,
+    billingCycle      TEXT    NOT NULL,
+    category          TEXT    NOT NULL,
+    startDate         TEXT,
+    status            TEXT    NOT NULL,
+    lastUsed          TEXT,
+    previousCost      REAL,
+    priceLastChanged  TEXT,
+    lastPriceConfirmed TEXT,
+    renewalDate       TEXT,
     FOREIGN KEY (userID) REFERENCES users(userID)
 );
 

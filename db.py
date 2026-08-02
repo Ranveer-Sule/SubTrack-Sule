@@ -1,8 +1,22 @@
 import sqlite3
+import secrets
+from datetime import datetime, timedelta
 
 DB_PATH = "database/subtrack.db"
 SCHEMA_PATH = "database/queries.sql"
 SEED_PATH = "database/seed_merchants.sql"
+
+SESSION_HOURS = 12
+
+# Columns added to subscriptions after the first version of the table. SQLite
+# has no "ADD COLUMN IF NOT EXISTS", so we check which ones are already there.
+LATER_COLUMNS = {
+    "lastUsed": "TEXT",
+    "previousCost": "REAL",
+    "priceLastChanged": "TEXT",
+    "lastPriceConfirmed": "TEXT",
+    "renewalDate": "TEXT",
+}
 
 
 def get_db():
@@ -11,12 +25,67 @@ def get_db():
     return conn
 
 
+def add_later_columns(conn):
+    existing = []
+    for row in conn.execute("PRAGMA table_info(subscriptions)"):
+        existing.append(row["name"])
+    for column in LATER_COLUMNS:
+        if column not in existing:
+            conn.execute("ALTER TABLE subscriptions ADD COLUMN "
+                         + column + " " + LATER_COLUMNS[column])
+
+
 def init_db():
     conn = get_db()
     with open(SCHEMA_PATH) as f:
         conn.executescript(f.read())
     with open(SEED_PATH) as f:
         conn.executescript(f.read())
+    add_later_columns(conn)
+    conn.commit()
+    conn.close()
+
+
+def create_session(user_id):
+    session_id = secrets.token_hex(32)
+    created = datetime.now()
+    expires = created + timedelta(hours=SESSION_HOURS)
+    conn = get_db()
+    conn.execute(
+        "INSERT INTO sessions (sessionID, userID, createdAt, expiresAt)"
+        " VALUES (?, ?, ?, ?)",
+        (session_id, user_id, created.isoformat(), expires.isoformat()),
+    )
+    conn.commit()
+    conn.close()
+    return session_id
+
+
+def is_valid_session(session_id):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT userID, expiresAt FROM sessions WHERE sessionID = ?",
+        (session_id,),
+    ).fetchone()
+    conn.close()
+    if row is None:
+        return None
+    if datetime.fromisoformat(row["expiresAt"]) < datetime.now():
+        return None
+    return row["userID"]
+
+
+def destroy_session(session_id):
+    conn = get_db()
+    conn.execute("DELETE FROM sessions WHERE sessionID = ?", (session_id,))
+    conn.commit()
+    conn.close()
+
+
+def clear_expired_sessions():
+    conn = get_db()
+    conn.execute("DELETE FROM sessions WHERE expiresAt < ?",
+                 (datetime.now().isoformat(),))
     conn.commit()
     conn.close()
 
@@ -49,7 +118,8 @@ def get_user_by_username(username):
 def get_all_merchants():
     conn = get_db()
     rows = conn.execute(
-        "SELECT serviceName, category, typicalCycle FROM merchants ORDER BY serviceName"
+        "SELECT merchantKey, serviceName, category, typicalCycle FROM merchants"
+        " ORDER BY serviceName"
     ).fetchall()
     conn.close()
     return rows

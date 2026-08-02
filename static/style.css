@@ -313,6 +313,59 @@ form.inline {
     margin: 0;
 }
 
+form.wide {
+    max-width: none;
+}
+
+.consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+}
+
+.consent input[type="checkbox"] {
+    flex: 0 0 auto;
+    width: 1.05rem;
+    height: 1.05rem;
+    margin-top: 0.15rem;
+    accent-color: var(--accent);
+}
+
+.candidate-name {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.review-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+}
+
+.review-fields > div {
+    flex: 1;
+    min-width: 140px;
+}
+
+input[type="file"]::file-selector-button {
+    margin-right: 0.75rem;
+    padding: 0.4rem 0.9rem;
+    font: inherit;
+    font-weight: 600;
+    color: var(--accent-ink);
+    background-color: var(--accent);
+    border: none;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+}
+
+input[type="file"]::file-selector-button:hover {
+    background-color: var(--accent-hover);
+}
+
 label {
     display: block;
     margin-bottom: 0.3rem;

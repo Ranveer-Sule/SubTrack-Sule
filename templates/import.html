@@ -28,5 +28,22 @@
        and an <strong>amount</strong> column. Extra columns are ignored.</p>
   </div>
 
-  <p class="muted">Upload form coming next.</p>
+  <div class="card">
+    <h2>Upload your file</h2>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+
+      <label for="csv_file">CSV file</label>
+      <input type="file" id="csv_file" name="csv_file" accept=".csv" required>
+
+      <label class="consent" for="consent">
+        <input type="checkbox" id="consent" name="consent" value="yes" required>
+        <span>I understand my file is read in memory to look for repeating charges,
+              that the individual transactions are never saved, and that only the
+              subscriptions I confirm on the next screen are stored.</span>
+      </label>
+
+      <button type="submit">Find subscriptions</button>
+    </form>
+  </div>
 {% endblock %}

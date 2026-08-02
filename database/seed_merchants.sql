@@ -24,6 +24,7 @@ INSERT OR IGNORE INTO merchants (merchantKey, serviceName, category, typicalCycl
     ('CANVA',          'Canva',                   'Software',  'monthly'),
     ('GITHUB',         'GitHub',                  'Software',  'monthly'),
     ('CHATGPT',        'ChatGPT Plus',            'Software',  'monthly'),
+    ('CLAUDE',         'Claude',                  'Software',  'monthly'),
     ('GRAMMARLY',      'Grammarly',               'Software',  'monthly'),
     ('XBOXGAMEPASS',   'Xbox Game Pass',          'Gaming',    'monthly'),
     ('PLAYSTATIONPLUS','PlayStation Plus',        'Gaming',    'monthly'),

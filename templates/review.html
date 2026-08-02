@@ -1,6 +1,66 @@
 {% extends "base.html" %}
 {% block title %}Review{% endblock %}
 {% block content %}
-  <h1>Review Subscriptions</h1>
-  <p>Here you can review your subscriptions.</p>
+  <h1>Review detected subscriptions</h1>
+  <p>SubTrack read {{ checked }} transactions and found {{ candidates|length }}
+     repeating charge{{ '' if candidates|length == 1 else 's' }}. Nothing has been
+     saved yet. Untick anything that is not a subscription, correct anything that
+     is wrong, then save.</p>
+
+  <form class="wide" method="post" action="{{ url_for('review') }}">
+    <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+    <input type="hidden" name="total" value="{{ candidates|length }}">
+
+    {% for c in candidates %}
+    <div class="card">
+      <label class="consent" for="include_{{ loop.index0 }}">
+        <input type="checkbox" id="include_{{ loop.index0 }}"
+               name="include_{{ loop.index0 }}" value="yes" checked>
+        <span class="candidate-name">{{ c.name }}</span>
+      </label>
+
+      <p class="muted">
+        Charged {{ c.times_seen }} times between {{ c.start_date }} and
+        {{ c.last_date }}, about {{ c.cycle }}.
+        {% if c.known %}Matched to a known service.{% endif %}
+      </p>
+
+      <div class="review-fields">
+        <div>
+          <label for="name_{{ loop.index0 }}">Name</label>
+          <input type="text" id="name_{{ loop.index0 }}" name="name_{{ loop.index0 }}"
+                 value="{{ c.name }}" required>
+        </div>
+        <div>
+          <label for="cost_{{ loop.index0 }}">Cost</label>
+          <input type="number" step="0.01" min="0" id="cost_{{ loop.index0 }}"
+                 name="cost_{{ loop.index0 }}" value="{{ c.cost }}" required>
+        </div>
+        <div>
+          <label for="cycle_{{ loop.index0 }}">Billing cycle</label>
+          <select id="cycle_{{ loop.index0 }}" name="cycle_{{ loop.index0 }}">
+            {% for cycle in cycles %}
+            <option value="{{ cycle }}" {% if cycle == c.cycle %}selected{% endif %}>{{ cycle }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label for="category_{{ loop.index0 }}">Category</label>
+          <input type="text" id="category_{{ loop.index0 }}"
+                 name="category_{{ loop.index0 }}" value="{{ c.category }}">
+        </div>
+        <div>
+          <label for="start_{{ loop.index0 }}">First charge</label>
+          <input type="date" id="start_{{ loop.index0 }}"
+                 name="start_{{ loop.index0 }}" value="{{ c.start_date }}">
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="actions">
+      <button type="submit">Save selected</button>
+      <a class="btn btn-secondary" href="{{ url_for('import_csv') }}">Cancel</a>
+    </div>
+  </form>
 {% endblock %}
