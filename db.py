@@ -8,8 +8,7 @@ SEED_PATH = "database/seed_merchants.sql"
 
 SESSION_HOURS = 12
 
-# Columns added to subscriptions after the first version of the table. SQLite
-# has no "ADD COLUMN IF NOT EXISTS", so we check which ones are already there.
+# Columns added later; SQLite has no "ADD COLUMN IF NOT EXISTS" so we check first.
 LATER_COLUMNS = {
     "lastUsed": "TEXT",
     "previousCost": "REAL",
@@ -113,6 +112,39 @@ def get_user_by_username(username):
     ).fetchone()
     conn.close()
     return row
+
+
+def get_user(user_id):
+    conn = get_db()
+    row = conn.execute(
+        "SELECT userID, username, passwordHash FROM users WHERE userID = ?",
+        (user_id,),
+    ).fetchone()
+    conn.close()
+    return row
+
+
+# Every row belonging to the user, for the data export.
+def get_subscriptions_for_export(user_id):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT name, cost, billingCycle, category, startDate, status, lastUsed,"
+        " previousCost, priceLastChanged, lastPriceConfirmed, renewalDate"
+        " FROM subscriptions WHERE userID = ? ORDER BY name",
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+# Subscriptions and sessions go first because they reference the user.
+def delete_user(user_id):
+    conn = get_db()
+    conn.execute("DELETE FROM subscriptions WHERE userID = ?", (user_id,))
+    conn.execute("DELETE FROM sessions WHERE userID = ?", (user_id,))
+    conn.execute("DELETE FROM users WHERE userID = ?", (user_id,))
+    conn.commit()
+    conn.close()
 
 
 def get_all_merchants():

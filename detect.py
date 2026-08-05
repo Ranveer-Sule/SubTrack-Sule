@@ -13,8 +13,7 @@ NOISE_WORDS = ["CARD", "PAYMENT", "PAYMENTS", "PURCHASE", "DIRECT", "DEBIT",
                "PTY", "LTD", "LIMITED", "INC", "HTTP", "HTTPS", "WWW", "PAYPAL",
                "SQ", "SP", "TO", "FROM", "THE"]
 
-# Typical days between charges for each billing cycle, and how far a real
-# charge is allowed to drift from that (weekends and month lengths move dates).
+# Typical days between charges, and how far a real charge may drift from that.
 CYCLE_DAYS = {"weekly": 7, "monthly": 30.4, "quarterly": 91.3, "annually": 365}
 CYCLE_TOLERANCE = {"weekly": 3, "monthly": 7, "quarterly": 20, "annually": 45}
 
@@ -56,8 +55,7 @@ def clean_words(description):
     return words
 
 
-# Strips the bank's wording off a description so the same service always gives
-# the same key, e.g. "NETFLIX.COM" and "CARD PAYMENT NETFLIX" both give NETFLIX.
+# Strips the bank's wording so "NETFLIX.COM" and "CARD PAYMENT NETFLIX" match.
 def normalise(transaction):
     transaction["normalisedMerchant"] = "".join(clean_words(transaction["description"]))
     return transaction
@@ -113,8 +111,7 @@ def read_transactions(file_text):
 
 
 def spending_only(transactions):
-    # Most banks write money out as a negative number, but some use a separate
-    # debit column where the amount is positive. Work out which this file uses.
+    # Some banks write spending as a negative amount, others use a debit column.
     has_negative = False
     for transaction in transactions:
         if transaction["amount"] < 0:
@@ -200,8 +197,7 @@ def detect_recurring(transactions, merchants):
         if cycle is None:
             continue
 
-        # Every gap must be close to the average, or the charges are irregular
-        # shopping rather than a subscription.
+        # Irregular gaps mean repeat shopping at one place, not a subscription.
         regular = True
         for gap in gaps:
             if abs(gap - average_gap) > CYCLE_TOLERANCE[cycle]:

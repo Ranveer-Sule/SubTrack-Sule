@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Account{% endblock %}
+{% block content %}
+  <h1>Your account</h1>
+  <p>Signed in as <strong>{{ username }}</strong>.</p>
+
+  <div class="card">
+    <h2>Export your data</h2>
+    <p>Download everything SubTrack holds about your subscriptions as a CSV file you can open
+       in Excel or Google Sheets. You currently have
+       <strong>{{ sub_count }}</strong> subscription{{ '' if sub_count == 1 else 's' }} saved.</p>
+    <p class="muted">Your password is not included, and there are no transactions to export
+       because SubTrack never stores them.</p>
+    <div class="actions">
+      <a class="btn" href="{{ url_for('export_data') }}">Download my data (CSV)</a>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Delete your account</h2>
+    <p>This permanently deletes your account, all of your saved subscriptions and your login
+       sessions. <strong>It happens immediately and cannot be undone.</strong></p>
+    <p class="muted">If you want to keep a copy of your subscriptions, export them first.</p>
+
+    <form method="post" action="{{ url_for('delete_account') }}">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+
+      <label for="password">Confirm your password to delete</label>
+      <input type="password" id="password" name="password" required>
+
+      <label class="consent" for="confirm">
+        <input type="checkbox" id="confirm" name="confirm" value="yes" required>
+        <span>I understand this permanently deletes my account and all of my data.</span>
+      </label>
+
+      <button class="btn-danger" type="submit">Permanently delete my account</button>
+    </form>
+  </div>
+
+  <p class="muted">See the <a href="{{ url_for('privacy') }}">privacy policy</a> for what
+     SubTrack stores and what it never stores.</p>
+{% endblock %}

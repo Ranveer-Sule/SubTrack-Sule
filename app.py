@@ -1,8 +1,12 @@
 import os
+import csv
+import io
 import secrets
+from datetime import date
 import bcrypt
 from flask import (
-    Flask, render_template, request, redirect, url_for, session, flash, abort, g
+    Flask, render_template, request, redirect, url_for, session, flash, abort,
+    g, Response
 )
 
 import db
@@ -50,8 +54,7 @@ def csrf_protect():
             abort(400)
 
 
-# The cookie only holds a random session ID. The user it belongs to, and
-# whether it has expired, are looked up in the database on every request.
+# The cookie holds only a random session ID; the user is looked up each request.
 @app.before_request
 def load_user():
     g.user_id = None
@@ -133,15 +136,22 @@ def read_subscription_form():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    # Already logged in, so there is nothing to register.
+    if g.user_id is not None:
+        return redirect(url_for("dashboard"))
+
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
+        privacy_policy = request.form.get("privacy_policy")
 
         if not valid_username(username):
             flash("Username must be 3-20 letters, numbers or underscores.")
         elif not valid_password(password):
             flash("Password needs 8-64 characters with an uppercase, "
                   "lowercase, number and symbol.")
+        elif privacy_policy != "yes":
+            flash("Please accept the privacy policy.")
         else:
             password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             if db.create_user(username, password_hash):
@@ -154,6 +164,10 @@ def register():
 
 @app.route("/", methods=["GET", "POST"])
 def login():
+    # A valid session already exists, so go straight to the dashboard instead of showing the login form again.
+    if g.user_id is not None:
+        return redirect(url_for("dashboard"))
+
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         password = request.form.get("password", "")
@@ -279,10 +293,6 @@ def import_csv():
 
     if request.method == "POST":
         upload = request.files.get("csv_file")
-
-        if request.form.get("consent") != "yes":
-            flash("Please tick the box to confirm how your file is used.")
-            return render_template("import.html")
         if upload is None or upload.filename == "":
             flash("Choose a CSV file to upload.")
             return render_template("import.html")
@@ -290,8 +300,7 @@ def import_csv():
             flash("That file is not a CSV.")
             return render_template("import.html")
 
-        # The file is read into memory only. The individual transactions are
-        # never written to the database or saved to disk.
+        # Read into memory only - the transactions are never saved.
         try:
             file_text = upload.read().decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -371,6 +380,64 @@ def review():
     else:
         flash("Saved " + str(saved) + " subscription" + ("" if saved == 1 else "s") + ".")
     return redirect(url_for("subscriptions"))
+
+
+@app.route("/privacy")
+def privacy():
+    return render_template("privacy.html")
+
+
+@app.route("/account")
+def account():
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    user = db.get_user(g.user_id)
+    subs = db.get_subscriptions_by_user(g.user_id)
+    return render_template("account.html", username=user["username"],
+                           sub_count=len(subs))
+
+
+@app.route("/account/export")
+def export_data():
+    if g.user_id is None:
+        return redirect(url_for("login"))
+
+    # Build the CSV in memory and send it straight to the browser as a download.
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["name", "cost", "billingCycle", "category", "startDate",
+                     "status", "lastUsed", "previousCost", "priceLastChanged",
+                     "lastPriceConfirmed", "renewalDate"])
+    for sub in db.get_subscriptions_for_export(g.user_id):
+        writer.writerow(list(sub))
+
+    filename = "subtrack-export-" + date.today().isoformat() + ".csv"
+    return Response(output.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition":
+                             "attachment; filename=" + filename})
+
+
+@app.route("/account/delete", methods=["POST"])
+def delete_account():
+    if g.user_id is None:
+        return redirect(url_for("login"))
+
+    if request.form.get("confirm") != "yes":
+        flash("Tick the box to confirm you want your account deleted.")
+        return redirect(url_for("account"))
+
+    # Password required again so a left-open browser can't delete the account.
+    password = request.form.get("password", "")
+    user = db.get_user(g.user_id)
+    if user is None or not bcrypt.checkpw(password.encode(),
+                                          user["passwordHash"].encode()):
+        flash("Password incorrect - your account has not been deleted.")
+        return redirect(url_for("account"))
+
+    db.delete_user(g.user_id)
+    session.clear()
+    flash("Your account and all of its data have been permanently deleted.")
+    return redirect(url_for("login"))
 
 
 @app.errorhandler(413)

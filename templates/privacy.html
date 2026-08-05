@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Privacy{% endblock %}
+{% block content %}
+  <h1>Privacy policy</h1>
+  <p>SubTrack runs on your own device and is built to hold as little of your data as possible.</p>
+
+  <div class="card">
+    <h2>What SubTrack stores</h2>
+    <ul>
+      <li>Your <strong>username</strong>.</li>
+      <li>A <strong>bcrypt hash</strong> of your password, never the password itself.</li>
+      <li>The <strong>subscriptions you confirm</strong>: name, cost, billing cycle, category, start date and status.</li>
+      <li>A <strong>session record</strong> so you stay logged in, holding a random ID and an expiry time.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>What SubTrack never stores</h2>
+    <ul>
+      <li>Your <strong>individual transactions</strong>. An uploaded CSV is read in memory to look
+          for repeating charges and is then discarded. It is never written to the database or saved to disk.</li>
+      <li>Your <strong>bank login details</strong>. SubTrack never asks for them.</li>
+      <li>Your <strong>card or account numbers</strong>.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>Where your data lives</h2>
+    <p>Everything is kept in a single database file on the computer running SubTrack. Your data
+       is never uploaded, shared, sold, or sent to any other company. SubTrack loads no adverts,
+       no analytics and no third-party content.</p>
+  </div>
+
+  <div class="card">
+    <h2>Your bank is never connected</h2>
+    <p>SubTrack does not link to your bank and does not use Open Banking. It only reads a
+       transaction file that <strong>you</strong> export yourself and choose to upload, and it
+       asks you to confirm this each time before the file is read.</p>
+  </div>
+
+  <div class="card">
+    <h2>Cookies</h2>
+    <p>SubTrack sets one cookie, which holds a random session ID and nothing else. It is used
+       only to keep you logged in. There are no tracking or advertising cookies.</p>
+  </div>
+
+  <div class="card">
+    <h2>Your control over your data</h2>
+    <p>You can <strong>export</strong> everything SubTrack holds about your subscriptions as a
+       CSV file at any time, and you can <strong>permanently delete</strong> your account and all
+       of its data. Deletion is immediate and cannot be undone.</p>
+    {% if g.user_id %}
+      <div class="actions">
+        <a class="btn" href="{{ url_for('account') }}">Go to my account</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Not financial advice</h2>
+    <p>SubTrack is an informational tool. It shows you what you appear to be paying for and
+       flags spending that may be wasteful, but it does not give financial advice and its
+       detection can be wrong. Always check against your own statements before cancelling anything.</p>
+  </div>
+{% endblock %}

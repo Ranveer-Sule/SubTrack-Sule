@@ -199,8 +199,7 @@ main p {
     appearance: none;
 }
 
-/* Browsers draw progress bars themselves, so the track and the filled part
-   need these browser-specific selectors. */
+/* Browsers draw progress bars themselves, so the fill needs these selectors. */
 .bar::-webkit-progress-bar {
     background-color: var(--surface-2);
     border-radius: 999px;
@@ -283,6 +282,16 @@ button:active {
 
 .btn-secondary:hover {
     background-color: var(--border);
+}
+
+/* Destructive action, e.g. permanently deleting an account */
+.btn-danger {
+    color: #fff;
+    background-color: var(--danger);
+}
+
+.btn-danger:hover {
+    background-color: #ff6a63;
 }
 
 /* Flash messages --------------------------------------------------------- */
