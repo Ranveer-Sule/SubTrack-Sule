@@ -10,8 +10,16 @@
       <h2>{{ s.name }}</h2>
       <p>${{ "%.2f"|format(s.cost) }} {{ s.billingCycle }} · {{ s.category }} · {{ s.status }}</p>
       {% if s.startDate %}<p class="muted">Started {{ s.startDate }}</p>{% endif %}
+      <p class="muted">
+        {% if s.lastUsed %}Last used {{ s.lastUsed }}{% else %}Never marked as used{% endif %}
+        {% if s.renewalDate %}· Renews {{ s.renewalDate }}{% endif %}
+      </p>
 
       <div class="actions">
+        <form method="post" action="{{ url_for('record_usage', sub_id=s.subID) }}" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+          <button type="submit" class="btn btn-secondary">Used today</button>
+        </form>
         <a class="btn btn-secondary" href="{{ url_for('edit_subscription', sub_id=s.subID) }}">Edit</a>
         <form method="post" action="{{ url_for('delete_subscription', sub_id=s.subID) }}" class="inline">
           <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">

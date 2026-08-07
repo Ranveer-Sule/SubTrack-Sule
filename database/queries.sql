@@ -26,7 +26,17 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     priceLastChanged  TEXT,
     lastPriceConfirmed TEXT,
     renewalDate       TEXT,
+    lastChecked       TEXT,
     FOREIGN KEY (userID) REFERENCES users(userID)
+);
+
+CREATE TABLE IF NOT EXISTS wasteFlags (
+    flagID          INTEGER PRIMARY KEY AUTOINCREMENT,
+    subID           INTEGER NOT NULL,
+    type            TEXT    NOT NULL,
+    reason          TEXT    NOT NULL,
+    estimatedSaving REAL    NOT NULL,
+    FOREIGN KEY (subID) REFERENCES subscriptions(subID)
 );
 
 CREATE TABLE IF NOT EXISTS merchants (

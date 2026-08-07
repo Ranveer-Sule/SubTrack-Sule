@@ -11,6 +11,7 @@ from flask import (
 
 import db
 import detect
+import waste
 
 app = Flask(__name__)
 
@@ -213,9 +214,28 @@ def dashboard():
     categories = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
     max_category = categories[0][1] if categories else 0
 
+    today = date.today()
+
+    # Keep each renewal date up to date so it can be shown and reminded on.
+    for s in subs:
+        renewal = waste.next_renewal(s, today)
+        if renewal is not None and s["renewalDate"] != renewal.isoformat():
+            db.update_renewal_date(s["subID"], g.user_id, renewal.isoformat())
+
+    db.replace_flags_for_user(g.user_id, waste.generate_flags(subs, today))
+    flags = db.get_flags_by_user(g.user_id)
+    renewals = waste.upcoming_renewals(subs, today)
+    checks = waste.due_for_check(subs, today)
+
+    total_saving = 0.0
+    for flag in flags:
+        total_saving += flag["estimatedSaving"]
+
     return render_template("dashboard.html", monthly=monthly, annual=monthly * 12,
                            active_count=active_count, categories=categories,
-                           max_category=max_category)
+                           max_category=max_category, flags=flags,
+                           renewals=renewals, total_saving=total_saving,
+                           checks=checks)
 
 
 @app.route("/subscriptions")
@@ -275,6 +295,24 @@ def edit_subscription(sub_id):
     return render_template("subscription_form.html", action="Edit",
                            subscription=subscription, merchants=db.get_all_merchants(),
                            cycles=CYCLES, statuses=STATUSES)
+
+
+@app.route("/subscriptions/check/<int:sub_id>", methods=["POST"])
+def check_usage(sub_id):
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    used = request.form.get("answer") == "yes"
+    db.record_usage_answer(sub_id, g.user_id, used, date.today().isoformat())
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/subscriptions/used/<int:sub_id>", methods=["POST"])
+def record_usage(sub_id):
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    db.record_usage(sub_id, g.user_id, date.today().isoformat())
+    flash("Marked as used today.")
+    return redirect(url_for("subscriptions"))
 
 
 @app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])

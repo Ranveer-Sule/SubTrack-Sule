@@ -31,5 +31,62 @@
     {% endif %}
   </div>
 
-  <p class="muted">Waste alerts and upcoming renewals are coming next.</p>
+  {% if checks %}
+  <div class="card">
+    <h2>Usage check</h2>
+    <p class="muted">SubTrack asks about each subscription every fortnight, because a bank
+       statement shows what you pay for but not what you actually use.</p>
+    {% for c in checks %}
+    <div class="bar-row">
+      <span class="bar-label">{{ c.name }}</span>
+      <span>Have you used this in the last 2 weeks?</span>
+      <form method="post" action="{{ url_for('check_usage', sub_id=c.subID) }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+        <button type="submit" name="answer" value="yes">Yes</button>
+        <button type="submit" name="answer" value="no" class="btn-secondary">No</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <h2>Waste alerts</h2>
+    {% if flags %}
+      <p class="muted">Acting on all of these could save
+         <span class="saving">${{ "%.2f"|format(total_saving) }}</span> a month, or
+         <span class="saving">${{ "%.2f"|format(total_saving * 12) }}</span> a year.</p>
+      {% for f in flags %}
+      <div class="alert">
+        <strong>{{ f.type }}</strong> — {{ f.name }}
+        <p>{{ f.reason }}</p>
+        <p class="muted">Estimated saving
+           <span class="saving">${{ "%.2f"|format(f.estimatedSaving) }}</span> a month.</p>
+      </div>
+      {% endfor %}
+      <p class="muted">These are suggestions based on your own data, not financial advice.
+         Check your statements before cancelling anything.</p>
+    {% else %}
+      <p>No waste detected. Mark subscriptions as used on the
+         <a href="{{ url_for('subscriptions') }}">subscriptions page</a> so SubTrack can
+         spot ones you have stopped using.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Upcoming renewals</h2>
+    {% if renewals %}
+      <p class="muted">Charges due in the next 30 days.</p>
+      {% for r in renewals %}
+      <div class="bar-row">
+        <span class="bar-label">{{ r.name }}</span>
+        <span>{{ r.renewalDate }}
+          ({% if r.days == 0 %}today{% elif r.days == 1 %}tomorrow{% else %}in {{ r.days }} days{% endif %})</span>
+        <span class="bar-value">${{ "%.2f"|format(r.cost) }}</span>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p>Nothing due in the next 30 days.</p>
+    {% endif %}
+  </div>
 {% endblock %}

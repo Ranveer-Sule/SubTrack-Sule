@@ -15,6 +15,7 @@ LATER_COLUMNS = {
     "priceLastChanged": "TEXT",
     "lastPriceConfirmed": "TEXT",
     "renewalDate": "TEXT",
+    "lastChecked": "TEXT",
 }
 
 
@@ -157,6 +158,74 @@ def get_all_merchants():
     return rows
 
 
+# Flags are worked out fresh each time, so the old set is cleared first.
+def replace_flags_for_user(user_id, flags):
+    conn = get_db()
+    conn.execute(
+        "DELETE FROM wasteFlags WHERE subID IN"
+        " (SELECT subID FROM subscriptions WHERE userID = ?)",
+        (user_id,),
+    )
+    for flag in flags:
+        conn.execute(
+            "INSERT INTO wasteFlags (subID, type, reason, estimatedSaving)"
+            " VALUES (?, ?, ?, ?)",
+            (flag["subID"], flag["type"], flag["reason"], flag["estimatedSaving"]),
+        )
+    conn.commit()
+    conn.close()
+
+
+def get_flags_by_user(user_id):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT f.flagID, f.subID, f.type, f.reason, f.estimatedSaving, s.name"
+        " FROM wasteFlags f JOIN subscriptions s ON s.subID = f.subID"
+        " WHERE s.userID = ? ORDER BY f.estimatedSaving DESC",
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def record_usage(sub_id, user_id, used_on):
+    conn = get_db()
+    conn.execute(
+        "UPDATE subscriptions SET lastUsed = ? WHERE subID = ? AND userID = ?",
+        (used_on, sub_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+# "Yes" records the use as well as the answer; "no" only records the answer.
+def record_usage_answer(sub_id, user_id, used, answered_on):
+    conn = get_db()
+    if used:
+        conn.execute(
+            "UPDATE subscriptions SET lastUsed = ?, lastChecked = ?"
+            " WHERE subID = ? AND userID = ?",
+            (answered_on, answered_on, sub_id, user_id),
+        )
+    else:
+        conn.execute(
+            "UPDATE subscriptions SET lastChecked = ? WHERE subID = ? AND userID = ?",
+            (answered_on, sub_id, user_id),
+        )
+    conn.commit()
+    conn.close()
+
+
+def update_renewal_date(sub_id, user_id, renewal_date):
+    conn = get_db()
+    conn.execute(
+        "UPDATE subscriptions SET renewalDate = ? WHERE subID = ? AND userID = ?",
+        (renewal_date, sub_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
 def get_merchant_by_name(name):
     conn = get_db()
     row = conn.execute(
@@ -182,7 +251,9 @@ def create_subscription(user_id, name, cost, billing_cycle, category, start_date
 def get_subscriptions_by_user(user_id):
     conn = get_db()
     rows = conn.execute(
-        "SELECT subID, name, cost, billingCycle, category, startDate, status"
+        "SELECT subID, name, cost, billingCycle, category, startDate, status,"
+        " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
+        " renewalDate, lastChecked"
         " FROM subscriptions WHERE userID = ? ORDER BY name",
         (user_id,),
     ).fetchall()
