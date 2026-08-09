@@ -62,6 +62,15 @@
         <p>{{ f.reason }}</p>
         <p class="muted">Estimated saving
            <span class="saving">${{ "%.2f"|format(f.estimatedSaving) }}</span> a month.</p>
+        {% if f.type == "price rise" %}
+        <div class="actions">
+          <form method="post" class="inline"
+                action="{{ url_for('confirm_price', sub_id=f.subID) }}">
+            <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+            <button type="submit" class="btn-secondary">I know, keep it</button>
+          </form>
+        </div>
+        {% endif %}
       </div>
       {% endfor %}
       <p class="muted">These are suggestions based on your own data, not financial advice.

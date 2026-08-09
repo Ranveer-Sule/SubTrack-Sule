@@ -55,14 +55,26 @@ def clean_words(description):
     return words
 
 
-# Strips the bank's wording so "NETFLIX.COM" and "CARD PAYMENT NETFLIX" match.
-def normalise(transaction):
-    transaction["normalisedMerchant"] = "".join(clean_words(transaction["description"]))
-    return transaction
+# One line of the bank statement. Never saved - it only exists while the file is being read.
+class Transaction:
+    def __init__(self, date, description, amount):
+        self.date = date
+        self.description = description
+        self.amount = amount
+        self.normalisedMerchant = ""
+        self.normalise()
+
+    # Strips the bank's wording so "NETFLIX.COM" and "CARD PAYMENT NETFLIX" match.
+    def normalise(self):
+        self.normalisedMerchant = "".join(clean_words(self.description))
+        return self.normalisedMerchant
 
 
 def display_name(description):
-    return " ".join(word.title() for word in clean_words(description))
+    words = []
+    for word in clean_words(description):
+        words.append(word.title())
+    return " ".join(words)
 
 
 def find_columns(headers):
@@ -104,9 +116,7 @@ def read_transactions(file_text):
         description = (row.get(desc_col) or "").strip()
         if date is None or amount is None or not description:
             continue
-        transaction = {"date": date, "amount": amount, "description": description}
-        normalise(transaction)
-        transactions.append(transaction)
+        transactions.append(Transaction(date, description, amount))
     return transactions, None
 
 
@@ -114,17 +124,15 @@ def spending_only(transactions):
     # Some banks write spending as a negative amount, others use a debit column.
     has_negative = False
     for transaction in transactions:
-        if transaction["amount"] < 0:
+        if transaction.amount < 0:
             has_negative = True
 
     spending = []
     for transaction in transactions:
-        amount = transaction["amount"]
-        if has_negative and amount < 0:
-            spending.append({"date": transaction["date"], "amount": -amount,
-                             "description": transaction["description"],
-                             "normalisedMerchant": transaction["normalisedMerchant"]})
-        elif not has_negative and amount > 0:
+        if has_negative and transaction.amount < 0:
+            spending.append(Transaction(transaction.date, transaction.description,
+                                        -transaction.amount))
+        elif not has_negative and transaction.amount > 0:
             spending.append(transaction)
     return spending
 
@@ -158,11 +166,11 @@ def cycle_from_gap(days):
 def group_transactions(transactions, merchants):
     groups = {}
     for transaction in transactions:
-        key = transaction["normalisedMerchant"]
+        key = transaction.normalisedMerchant
         if not key:
             continue
 
-        label = display_name(transaction["description"])
+        label = display_name(transaction.description)
         merchant = match_merchant(key, merchants)
         if merchant:
             key = merchant["merchantKey"]
@@ -174,23 +182,48 @@ def group_transactions(transactions, merchants):
     return groups
 
 
+# Looks back for the last charge at a different amount, so a price rise already visible in the statement is kept instead of thrown away.
+def find_price_change(charges):
+    latest = charges[-1].amount
+    index = len(charges) - 1
+    while index >= 0:
+        if abs(charges[index].amount - latest) > 0.005:
+            old_cost = charges[index].amount
+            changed_on = charges[index + 1].date.isoformat()
+            return old_cost, changed_on
+        index = index - 1
+    return None, None
+
+
+def charge_date(charge):
+    return charge.date
+
+
+def candidate_name(candidate):
+    return candidate["name"]
+
+
 def detect_recurring(transactions, merchants):
     groups = group_transactions(transactions, merchants)
 
     candidates = []
     for key in groups:
         group = groups[key]
-        charges = sorted(group["charges"], key=lambda charge: charge["date"])
+        charges = sorted(group["charges"], key=charge_date)
 
         # A subscription needs at least two charges of a similar amount.
         if len(charges) < 2:
             continue
-        if not amounts_similar([charge["amount"] for charge in charges]):
+
+        amounts = []
+        for charge in charges:
+            amounts.append(charge.amount)
+        if not amounts_similar(amounts):
             continue
 
         gaps = []
         for i in range(1, len(charges)):
-            gaps.append((charges[i]["date"] - charges[i - 1]["date"]).days)
+            gaps.append((charges[i].date - charges[i - 1].date).days)
         average_gap = sum(gaps) / len(gaps)
 
         cycle = cycle_from_gap(average_gap)
@@ -209,16 +242,22 @@ def detect_recurring(transactions, merchants):
         if group["merchant"]:
             category = group["merchant"]["category"]
 
+        previous_cost, price_changed = find_price_change(charges)
+        if previous_cost is not None:
+            previous_cost = round(previous_cost, 2)
+
         candidates.append({
             "name": group["label"],
-            "cost": round(charges[-1]["amount"], 2),
+            "cost": round(charges[-1].amount, 2),
             "cycle": cycle,
             "category": category,
-            "start_date": charges[0]["date"].isoformat(),
-            "last_date": charges[-1]["date"].isoformat(),
+            "start_date": charges[0].date.isoformat(),
+            "last_date": charges[-1].date.isoformat(),
             "times_seen": len(charges),
             "known": group["merchant"] is not None,
+            "previous_cost": previous_cost,
+            "price_changed": price_changed,
         })
 
-    candidates.sort(key=lambda candidate: candidate["name"])
+    candidates.sort(key=candidate_name)
     return candidates

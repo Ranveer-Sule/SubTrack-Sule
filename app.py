@@ -34,8 +34,7 @@ def get_secret_key():
 
 app.secret_key = get_secret_key()
 
-# Cookie hardening: HttpOnly stops JavaScript reading the cookie, SameSite
-# blocks it on cross-site requests, Secure only sends it over HTTPS.
+# Cookie hardening: HttpOnly stops JavaScript reading the cookie, SameSite blocks it on cross-site requests, Secure only sends it over HTTPS.
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = True
@@ -43,8 +42,7 @@ app.config["SESSION_COOKIE_SECURE"] = True
 db.init_db()
 
 
-# CSRF protection: every session gets a random token. Forms send it back in a
-# hidden field, and we reject any POST whose token doesn't match.
+# CSRF protection: every session gets a random token. Forms send it back in a hidden field, and we reject any POST whose token doesn't match.
 @app.before_request
 def csrf_protect():
     if "csrf_token" not in session:
@@ -62,6 +60,14 @@ def load_user():
     session_id = session.get("session_id")
     if session_id:
         g.user_id = db.is_valid_session(session_id)
+
+
+# Unseen reminders are shown on every page, so every template gets them.
+@app.context_processor
+def inject_reminders():
+    if g.get("user_id") is None:
+        return {"reminders": []}
+    return {"reminders": db.get_unseen_reminders(g.user_id)}
 
 
 # Security headers added to every response.
@@ -97,8 +103,10 @@ def valid_password(password):
 CYCLES = ["weekly", "monthly", "quarterly", "annually"]
 STATUSES = ["active", "cancelled", "trial"]
 
-# How many times each cycle is charged in a month, used to compare costs fairly.
-CYCLE_TO_MONTHLY = {"weekly": 52 / 12, "monthly": 1, "quarterly": 1 / 3, "annually": 1 / 12}
+
+# Sorts the category totals by the amount, which is the second item in each pair.
+def category_total(item):
+    return item[1]
 
 
 def read_subscription_form():
@@ -204,32 +212,35 @@ def dashboard():
     by_category = {}
     active_count = 0
     for s in subs:
-        if s["status"] == "cancelled":
+        if s.status == "cancelled":
             continue
-        monthly_cost = s["cost"] * CYCLE_TO_MONTHLY.get(s["billingCycle"], 1)
+        monthly_cost = s.monthly_cost()
         monthly += monthly_cost
-        by_category[s["category"]] = by_category.get(s["category"], 0) + monthly_cost
+        by_category[s.category] = by_category.get(s.category, 0) + monthly_cost
         active_count += 1
 
-    categories = sorted(by_category.items(), key=lambda item: item[1], reverse=True)
+    categories = sorted(by_category.items(), key=category_total, reverse=True)
     max_category = categories[0][1] if categories else 0
 
     today = date.today()
 
     # Keep each renewal date up to date so it can be shown and reminded on.
     for s in subs:
-        renewal = waste.next_renewal(s, today)
-        if renewal is not None and s["renewalDate"] != renewal.isoformat():
-            db.update_renewal_date(s["subID"], g.user_id, renewal.isoformat())
+        renewal = s.next_renewal(today)
+        if renewal is not None and s.renewalDate != renewal.isoformat():
+            db.update_renewal_date(s.subID, g.user_id, renewal.isoformat())
 
-    db.replace_flags_for_user(g.user_id, waste.generate_flags(subs, today))
+    new_flags = waste.generate_flags(subs, today)
+    db.replace_flags_for_user(g.user_id, new_flags)
+    db.add_reminders(g.user_id, waste.generate_reminders(subs, new_flags, today),
+                     today.isoformat())
     flags = db.get_flags_by_user(g.user_id)
     renewals = waste.upcoming_renewals(subs, today)
     checks = waste.due_for_check(subs, today)
 
     total_saving = 0.0
     for flag in flags:
-        total_saving += flag["estimatedSaving"]
+        total_saving += flag.estimatedSaving
 
     return render_template("dashboard.html", monthly=monthly, annual=monthly * 12,
                            active_count=active_count, categories=categories,
@@ -297,6 +308,31 @@ def edit_subscription(sub_id):
                            cycles=CYCLES, statuses=STATUSES)
 
 
+@app.route("/reminders/dismiss/<int:reminder_id>", methods=["POST"])
+def dismiss_reminder(reminder_id):
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    db.dismiss_reminder(reminder_id, g.user_id)
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/reminders/dismiss-all", methods=["POST"])
+def dismiss_all_reminders():
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    db.dismiss_all_reminders(g.user_id)
+    return redirect(url_for("dashboard"))
+
+
+@app.route("/subscriptions/confirm-price/<int:sub_id>", methods=["POST"])
+def confirm_price(sub_id):
+    if g.user_id is None:
+        return redirect(url_for("login"))
+    db.confirm_price(sub_id, g.user_id, date.today().isoformat())
+    flash("Price confirmed - you will not be reminded about that rise again.")
+    return redirect(url_for("dashboard"))
+
+
 @app.route("/subscriptions/check/<int:sub_id>", methods=["POST"])
 def check_usage(sub_id):
     if g.user_id is None:
@@ -359,7 +395,7 @@ def import_csv():
         # Leave out anything the user already tracks.
         already_tracked = []
         for sub in db.get_subscriptions_by_user(g.user_id):
-            already_tracked.append(sub["name"].lower())
+            already_tracked.append(sub.name.lower())
         candidates = []
         for candidate in found:
             if candidate["name"].lower() not in already_tracked:
@@ -409,8 +445,18 @@ def review():
         if not category:
             category = "Uncategorised"
 
-        db.create_subscription(g.user_id, name, cost, cycle,
-                               category, start_date, "active")
+        # A price rise the import spotted in the statement, kept so the waste rules can report it later.
+        price_changed = request.form.get("price_changed_" + str(index), "").strip()
+        try:
+            previous_cost = float(request.form.get("previous_cost_" + str(index), ""))
+        except ValueError:
+            previous_cost = None
+        if previous_cost is None or previous_cost <= 0:
+            previous_cost = None
+            price_changed = None
+
+        db.create_subscription(g.user_id, name, cost, cycle, category,
+                               start_date, "active", previous_cost, price_changed)
         saved += 1
 
     if saved == 0:
@@ -486,6 +532,5 @@ def file_too_large(error):
 
 if __name__ == "__main__":
     # ssl_context="adhoc" serves over HTTPS with a self-signed certificate.
-    # threaded=True handles several browser connections at once (without it the
-    # dev server serves one at a time and pages can hang or time out).
+    # threaded=True handles several browser connections at once (without it the dev server serves one at a time and pages can hang or time out).
     app.run(debug=True, port=5500, ssl_context="adhoc", threaded=True)

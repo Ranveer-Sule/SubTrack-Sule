@@ -2,6 +2,8 @@ import sqlite3
 import secrets
 from datetime import datetime, timedelta
 
+import models
+
 DB_PATH = "database/subtrack.db"
 SCHEMA_PATH = "database/queries.sql"
 SEED_PATH = "database/seed_merchants.sql"
@@ -141,6 +143,12 @@ def get_subscriptions_for_export(user_id):
 # Subscriptions and sessions go first because they reference the user.
 def delete_user(user_id):
     conn = get_db()
+    conn.execute(
+        "DELETE FROM wasteFlags WHERE subID IN"
+        " (SELECT subID FROM subscriptions WHERE userID = ?)",
+        (user_id,),
+    )
+    conn.execute("DELETE FROM reminders WHERE userID = ?", (user_id,))
     conn.execute("DELETE FROM subscriptions WHERE userID = ?", (user_id,))
     conn.execute("DELETE FROM sessions WHERE userID = ?", (user_id,))
     conn.execute("DELETE FROM users WHERE userID = ?", (user_id,))
@@ -170,8 +178,50 @@ def replace_flags_for_user(user_id, flags):
         conn.execute(
             "INSERT INTO wasteFlags (subID, type, reason, estimatedSaving)"
             " VALUES (?, ?, ?, ?)",
-            (flag["subID"], flag["type"], flag["reason"], flag["estimatedSaving"]),
+            (flag.subID, flag.type, flag.reason, flag.estimatedSaving),
         )
+    conn.commit()
+    conn.close()
+
+
+# INSERT OR IGNORE with the unique key means a reminder the user has already been given, and possibly dismissed, is never created a second time.
+def add_reminders(user_id, reminders, created_at):
+    conn = get_db()
+    for reminder in reminders:
+        conn.execute(
+            "INSERT OR IGNORE INTO reminders (userID, reminderKey, type, message,"
+            " createdAt, seen) VALUES (?, ?, ?, ?, ?, 0)",
+            (user_id, reminder["reminderKey"], reminder["type"],
+             reminder["message"], created_at),
+        )
+    conn.commit()
+    conn.close()
+
+
+def get_unseen_reminders(user_id):
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT reminderID, type, message, createdAt FROM reminders"
+        " WHERE userID = ? AND seen = 0 ORDER BY reminderID",
+        (user_id,),
+    ).fetchall()
+    conn.close()
+    return rows
+
+
+def dismiss_reminder(reminder_id, user_id):
+    conn = get_db()
+    conn.execute(
+        "UPDATE reminders SET seen = 1 WHERE reminderID = ? AND userID = ?",
+        (reminder_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def dismiss_all_reminders(user_id):
+    conn = get_db()
+    conn.execute("UPDATE reminders SET seen = 1 WHERE userID = ?", (user_id,))
     conn.commit()
     conn.close()
 
@@ -185,7 +235,13 @@ def get_flags_by_user(user_id):
         (user_id,),
     ).fetchall()
     conn.close()
-    return rows
+
+    flags = []
+    for row in rows:
+        flags.append(models.WasteFlag(row["subID"], row["type"], row["reason"],
+                                      row["estimatedSaving"], row["name"],
+                                      row["flagID"]))
+    return flags
 
 
 def record_usage(sub_id, user_id, used_on):
@@ -237,12 +293,26 @@ def get_merchant_by_name(name):
     return row
 
 
-def create_subscription(user_id, name, cost, billing_cycle, category, start_date, status):
+def create_subscription(user_id, name, cost, billing_cycle, category, start_date,
+                        status, previous_cost=None, price_last_changed=None):
     conn = get_db()
     conn.execute(
         "INSERT INTO subscriptions (userID, name, cost, billingCycle, category,"
-        " startDate, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (user_id, name, cost, billing_cycle, category, start_date, status),
+        " startDate, status, previousCost, priceLastChanged)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (user_id, name, cost, billing_cycle, category, start_date, status,
+         previous_cost, price_last_changed),
+    )
+    conn.commit()
+    conn.close()
+
+
+def confirm_price(sub_id, user_id, confirmed_on):
+    conn = get_db()
+    conn.execute(
+        "UPDATE subscriptions SET lastPriceConfirmed = ?"
+        " WHERE subID = ? AND userID = ?",
+        (confirmed_on, sub_id, user_id),
     )
     conn.commit()
     conn.close()
@@ -258,18 +328,26 @@ def get_subscriptions_by_user(user_id):
         (user_id,),
     ).fetchall()
     conn.close()
-    return rows
+
+    subscriptions = []
+    for row in rows:
+        subscriptions.append(models.Subscription(row))
+    return subscriptions
 
 
 def get_subscription(sub_id, user_id):
     conn = get_db()
     row = conn.execute(
-        "SELECT subID, name, cost, billingCycle, category, startDate, status"
+        "SELECT subID, name, cost, billingCycle, category, startDate, status,"
+        " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
+        " renewalDate, lastChecked"
         " FROM subscriptions WHERE subID = ? AND userID = ?",
         (sub_id, user_id),
     ).fetchone()
     conn.close()
-    return row
+    if row is None:
+        return None
+    return models.Subscription(row)
 
 
 def update_subscription(sub_id, user_id, name, cost, billing_cycle, category, start_date, status):

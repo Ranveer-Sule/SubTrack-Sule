@@ -23,7 +23,13 @@
         Charged {{ c.times_seen }} times between {{ c.start_date }} and
         {{ c.last_date }}, about {{ c.cycle }}.
         {% if c.known %}Matched to a known service.{% endif %}
+        {% if c.previous_cost %}
+          The price went up from ${{ "%.2f"|format(c.previous_cost) }} on {{ c.price_changed }}.
+        {% endif %}
       </p>
+
+      <input type="hidden" name="previous_cost_{{ loop.index0 }}" value="{{ c.previous_cost or '' }}">
+      <input type="hidden" name="price_changed_{{ loop.index0 }}" value="{{ c.price_changed or '' }}">
 
       <div class="review-fields">
         <div>

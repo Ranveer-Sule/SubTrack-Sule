@@ -29,6 +29,30 @@
                     </ul>
                 {% endif %}
             {% endwith %}
+            {% if reminders %}
+                <div class="card">
+                    <h2>Reminders</h2>
+                    {% for r in reminders %}
+                    <div class="alert">
+                        <strong>{{ r.type }}</strong>
+                        <p>{{ r.message }}</p>
+                        <div class="actions">
+                            <form method="post" class="inline"
+                                  action="{{ url_for('dismiss_reminder', reminder_id=r.reminderID) }}">
+                                <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+                                <button type="submit" class="btn-secondary">Dismiss</button>
+                            </form>
+                        </div>
+                    </div>
+                    {% endfor %}
+                    {% if reminders|length > 1 %}
+                    <form method="post" class="inline" action="{{ url_for('dismiss_all_reminders') }}">
+                        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+                        <button type="submit" class="btn-secondary">Dismiss all</button>
+                    </form>
+                    {% endif %}
+                </div>
+            {% endif %}
             {% block content %}{% endblock %}
         </main>
     </body>

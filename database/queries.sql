@@ -39,6 +39,18 @@ CREATE TABLE IF NOT EXISTS wasteFlags (
     FOREIGN KEY (subID) REFERENCES subscriptions(subID)
 );
 
+CREATE TABLE IF NOT EXISTS reminders (
+    reminderID  INTEGER PRIMARY KEY AUTOINCREMENT,
+    userID      INTEGER NOT NULL,
+    reminderKey TEXT    NOT NULL,
+    type        TEXT    NOT NULL,
+    message     TEXT    NOT NULL,
+    createdAt   TEXT    NOT NULL,
+    seen        INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (userID, reminderKey),
+    FOREIGN KEY (userID) REFERENCES users(userID)
+);
+
 CREATE TABLE IF NOT EXISTS merchants (
     merchantKey  TEXT PRIMARY KEY,
     serviceName  TEXT NOT NULL,
