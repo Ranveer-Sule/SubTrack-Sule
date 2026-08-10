@@ -103,6 +103,16 @@ def valid_password(password):
 CYCLES = ["weekly", "monthly", "quarterly", "annually"]
 STATUSES = ["active", "cancelled", "trial"]
 
+# The only pages this app is ever allowed to redirect to.
+SAFE_PAGES = ["/", "/dashboard", "/subscriptions", "/import", "/account", "/privacy"]
+
+
+# Checks a redirect target is a page of this app before sending the user there, so a target that is not on the list, such as a link to another website, cannot redirect the user off SubTrack.
+def safe_redirect(target):
+    if target in SAFE_PAGES:
+        return redirect(target)
+    return redirect(url_for("login"))
+
 
 # Sorts the category totals by the amount, which is the second item in each pair.
 def category_total(item):
@@ -147,7 +157,7 @@ def read_subscription_form():
 def register():
     # Already logged in, so there is nothing to register.
     if g.user_id is not None:
-        return redirect(url_for("dashboard"))
+        return safe_redirect(url_for("dashboard"))
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -165,7 +175,7 @@ def register():
             password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
             if db.create_user(username, password_hash):
                 flash("Account created - please log in.")
-                return redirect(url_for("login"))
+                return safe_redirect(url_for("login"))
             flash("That username is already taken.")
 
     return render_template("register.html")
@@ -175,7 +185,7 @@ def register():
 def login():
     # A valid session already exists, so go straight to the dashboard instead of showing the login form again.
     if g.user_id is not None:
-        return redirect(url_for("dashboard"))
+        return safe_redirect(url_for("dashboard"))
 
     if request.method == "POST":
         username = request.form.get("username", "").strip()
@@ -186,7 +196,7 @@ def login():
             db.clear_expired_sessions()
             session.clear()
             session["session_id"] = db.create_session(user["userID"])
-            return redirect(url_for("dashboard"))
+            return safe_redirect(url_for("dashboard"))
 
         flash("Incorrect username or password.")
 
@@ -199,13 +209,13 @@ def logout():
     if session_id:
         db.destroy_session(session_id)
     session.clear()
-    return redirect(url_for("login"))
+    return safe_redirect(url_for("login"))
 
 
 @app.route("/dashboard")
 def dashboard():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     subs = db.get_subscriptions_by_user(g.user_id)
     monthly = 0.0
@@ -252,7 +262,7 @@ def dashboard():
 @app.route("/subscriptions")
 def subscriptions():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     subs = db.get_subscriptions_by_user(g.user_id)
     return render_template("subscriptions.html", subscriptions=subs)
 
@@ -260,7 +270,7 @@ def subscriptions():
 @app.route("/subscriptions/add", methods=["GET", "POST"])
 def add_subscription():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     if request.method == "POST":
         values, cost, error = read_subscription_form()
@@ -273,7 +283,7 @@ def add_subscription():
                                values["billingCycle"], values["category"],
                                values["startDate"], values["status"])
         flash("Subscription added.")
-        return redirect(url_for("subscriptions"))
+        return safe_redirect(url_for("subscriptions"))
 
     return render_template("subscription_form.html", action="Add",
                            subscription=None, merchants=db.get_all_merchants(),
@@ -283,12 +293,12 @@ def add_subscription():
 @app.route("/subscriptions/edit/<int:sub_id>", methods=["GET", "POST"])
 def edit_subscription(sub_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     subscription = db.get_subscription(sub_id, g.user_id)
     if subscription is None:
         flash("Subscription not found.")
-        return redirect(url_for("subscriptions"))
+        return safe_redirect(url_for("subscriptions"))
 
     if request.method == "POST":
         values, cost, error = read_subscription_form()
@@ -301,7 +311,7 @@ def edit_subscription(sub_id):
                                values["billingCycle"], values["category"],
                                values["startDate"], values["status"])
         flash("Subscription updated.")
-        return redirect(url_for("subscriptions"))
+        return safe_redirect(url_for("subscriptions"))
 
     return render_template("subscription_form.html", action="Edit",
                            subscription=subscription, merchants=db.get_all_merchants(),
@@ -311,59 +321,59 @@ def edit_subscription(sub_id):
 @app.route("/reminders/dismiss/<int:reminder_id>", methods=["POST"])
 def dismiss_reminder(reminder_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     db.dismiss_reminder(reminder_id, g.user_id)
-    return redirect(url_for("dashboard"))
+    return safe_redirect(url_for("dashboard"))
 
 
 @app.route("/reminders/dismiss-all", methods=["POST"])
 def dismiss_all_reminders():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     db.dismiss_all_reminders(g.user_id)
-    return redirect(url_for("dashboard"))
+    return safe_redirect(url_for("dashboard"))
 
 
 @app.route("/subscriptions/confirm-price/<int:sub_id>", methods=["POST"])
 def confirm_price(sub_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     db.confirm_price(sub_id, g.user_id, date.today().isoformat())
     flash("Price confirmed - you will not be reminded about that rise again.")
-    return redirect(url_for("dashboard"))
+    return safe_redirect(url_for("dashboard"))
 
 
 @app.route("/subscriptions/check/<int:sub_id>", methods=["POST"])
 def check_usage(sub_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     used = request.form.get("answer") == "yes"
     db.record_usage_answer(sub_id, g.user_id, used, date.today().isoformat())
-    return redirect(url_for("dashboard"))
+    return safe_redirect(url_for("dashboard"))
 
 
 @app.route("/subscriptions/used/<int:sub_id>", methods=["POST"])
 def record_usage(sub_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     db.record_usage(sub_id, g.user_id, date.today().isoformat())
     flash("Marked as used today.")
-    return redirect(url_for("subscriptions"))
+    return safe_redirect(url_for("subscriptions"))
 
 
 @app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])
 def delete_subscription(sub_id):
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     db.delete_subscription(sub_id, g.user_id)
     flash("Subscription deleted.")
-    return redirect(url_for("subscriptions"))
+    return safe_redirect(url_for("subscriptions"))
 
 
 @app.route("/import", methods=["GET", "POST"])
 def import_csv():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     if request.method == "POST":
         upload = request.files.get("csv_file")
@@ -414,10 +424,10 @@ def import_csv():
 @app.route("/review", methods=["GET", "POST"])
 def review():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     # Nothing is held between requests, so there is no review page to return to.
     if request.method == "GET":
-        return redirect(url_for("import_csv"))
+        return safe_redirect(url_for("import_csv"))
 
     try:
         total = int(request.form.get("total", "0"))
@@ -463,7 +473,7 @@ def review():
         flash("Nothing was saved.")
     else:
         flash("Saved " + str(saved) + " subscription" + ("" if saved == 1 else "s") + ".")
-    return redirect(url_for("subscriptions"))
+    return safe_redirect(url_for("subscriptions"))
 
 
 @app.route("/privacy")
@@ -474,7 +484,7 @@ def privacy():
 @app.route("/account")
 def account():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
     user = db.get_user(g.user_id)
     subs = db.get_subscriptions_by_user(g.user_id)
     return render_template("account.html", username=user["username"],
@@ -484,7 +494,7 @@ def account():
 @app.route("/account/export")
 def export_data():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     # Build the CSV in memory and send it straight to the browser as a download.
     output = io.StringIO()
@@ -504,11 +514,11 @@ def export_data():
 @app.route("/account/delete", methods=["POST"])
 def delete_account():
     if g.user_id is None:
-        return redirect(url_for("login"))
+        return safe_redirect(url_for("login"))
 
     if request.form.get("confirm") != "yes":
         flash("Tick the box to confirm you want your account deleted.")
-        return redirect(url_for("account"))
+        return safe_redirect(url_for("account"))
 
     # Password required again so a left-open browser can't delete the account.
     password = request.form.get("password", "")
@@ -516,18 +526,18 @@ def delete_account():
     if user is None or not bcrypt.checkpw(password.encode(),
                                           user["passwordHash"].encode()):
         flash("Password incorrect - your account has not been deleted.")
-        return redirect(url_for("account"))
+        return safe_redirect(url_for("account"))
 
     db.delete_user(g.user_id)
     session.clear()
     flash("Your account and all of its data have been permanently deleted.")
-    return redirect(url_for("login"))
+    return safe_redirect(url_for("login"))
 
 
 @app.errorhandler(413)
 def file_too_large(error):
     flash("That file is too large. Export a shorter date range.")
-    return redirect(url_for("import_csv"))
+    return safe_redirect(url_for("import_csv"))
 
 
 if __name__ == "__main__":
