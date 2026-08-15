@@ -6,6 +6,9 @@ CYCLE_MONTHS = {"monthly": 1, "quarterly": 3, "annually": 12}
 
 USAGE_CHECK_DAYS = 14
 
+# Counting has to run this long before a cost per use figure means anything.
+MIN_COUNT_DAYS = 30
+
 
 def parse_date(text):
     if not text:
@@ -47,6 +50,8 @@ class Subscription:
         self.lastPriceConfirmed = row["lastPriceConfirmed"]
         self.renewalDate = row["renewalDate"]
         self.lastChecked = row["lastChecked"]
+        self.usageCount = row["usageCount"]
+        self.usageCountSince = row["usageCountSince"]
 
     # Every cycle converted to a monthly figure so costs can be compared fairly.
     def monthly_cost(self):
@@ -77,6 +82,22 @@ class Subscription:
         if last_used is None:
             return None
         return (today - last_used).days
+
+    # What each recorded use has actually cost. Returns None while there is not enough real data to divide by, so the figure is never guessed.
+    def cost_per_use(self, today):
+        if not self.usageCount or self.usageCount < 1:
+            return None
+
+        started = parse_date(self.usageCountSince)
+        if started is None:
+            return None
+
+        days = (today - started).days
+        if days < MIN_COUNT_DAYS:
+            return None
+
+        paid = self.monthly_cost() * days / 30.4
+        return paid / self.usageCount
 
     def is_due_for_check(self, today):
         if self.status == "cancelled":

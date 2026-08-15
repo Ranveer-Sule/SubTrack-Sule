@@ -343,12 +343,35 @@ def confirm_price(sub_id):
     return safe_redirect(url_for("dashboard"))
 
 
-@app.route("/subscriptions/check/<int:sub_id>", methods=["POST"])
-def check_usage(sub_id):
+@app.route("/subscriptions/check", methods=["POST"])
+def check_usage():
     if g.user_id is None:
         return safe_redirect(url_for("login"))
-    used = request.form.get("answer") == "yes"
-    db.record_usage_answer(sub_id, g.user_id, used, date.today().isoformat())
+
+    try:
+        total = int(request.form.get("total", "0"))
+    except ValueError:
+        total = 0
+    if total < 0 or total > 200:
+        abort(400)
+
+    today = date.today().isoformat()
+    answered = 0
+    for index in range(total):
+        # A row left blank is skipped, so it gets asked about again next time.
+        answer = request.form.get("answer_" + str(index), "")
+        if answer not in ["yes", "no"]:
+            continue
+        try:
+            sub_id = int(request.form.get("sub_" + str(index), ""))
+        except ValueError:
+            continue
+
+        db.record_usage_answer(sub_id, g.user_id, answer == "yes", today)
+        answered += 1
+
+    if answered > 0:
+        flash("Saved " + str(answered) + " answer" + ("" if answered == 1 else "s") + ".")
     return safe_redirect(url_for("dashboard"))
 
 
@@ -359,6 +382,15 @@ def record_usage(sub_id):
     db.record_usage(sub_id, g.user_id, date.today().isoformat())
     flash("Marked as used today.")
     return safe_redirect(url_for("subscriptions"))
+
+
+@app.route("/subscriptions/cancel/<int:sub_id>", methods=["POST"])
+def cancel_subscription(sub_id):
+    if g.user_id is None:
+        return safe_redirect(url_for("login"))
+    db.cancel_subscription(sub_id, g.user_id)
+    flash("Marked as cancelled. It no longer counts towards your spending.")
+    return safe_redirect(url_for("dashboard"))
 
 
 @app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])
@@ -476,6 +508,14 @@ def review():
     return safe_redirect(url_for("subscriptions"))
 
 
+# Served from the root so the service worker can control every page. From /static/ it could only control /static/.
+@app.route("/sw.js")
+def service_worker():
+    response = app.send_static_file("js/sw.js")
+    response.headers["Content-Type"] = "application/javascript"
+    return response
+
+
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
@@ -501,7 +541,8 @@ def export_data():
     writer = csv.writer(output)
     writer.writerow(["name", "cost", "billingCycle", "category", "startDate",
                      "status", "lastUsed", "previousCost", "priceLastChanged",
-                     "lastPriceConfirmed", "renewalDate"])
+                     "lastPriceConfirmed", "renewalDate", "usageCount",
+                     "usageCountSince"])
     for sub in db.get_subscriptions_for_export(g.user_id):
         writer.writerow(list(sub))
 

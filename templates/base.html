@@ -4,7 +4,12 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Subtrack - {% block title %}{% endblock %}</title>
-        <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+        <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+        <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+        <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+        <link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+        <meta name="theme-color" content="#171a21">
+        <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
     </head>
     <body>
         <nav>
@@ -34,7 +39,7 @@
                     <h2>Reminders</h2>
                     {% for r in reminders %}
                     <div class="alert">
-                        <strong>{{ r.type }}</strong>
+                        <strong>{{ r.type|capitalize }}</strong>
                         <p>{{ r.message }}</p>
                         <div class="actions">
                             <form method="post" class="inline"

@@ -2,7 +2,6 @@ from models import WasteFlag, parse_date, CYCLE_TO_MONTHLY
 
 # Thresholds from the decision tree.
 UNUSED_DAYS = 60
-LOW_USE_DAYS = 30
 TRIAL_WARNING_DAYS = 7
 REMINDER_DAYS = 7
 HIGH_COST_PER_USE = 15.0
@@ -102,21 +101,16 @@ def trial_flag(subscription, today):
 
 # Branch 4: used so rarely that each use is expensive.
 def cost_per_use_flag(subscription, today):
-    days = subscription.days_since_used(today)
-    if days is None:
+    each = subscription.cost_per_use(today)
+    if each is None or each < HIGH_COST_PER_USE:
         return None
 
-    # 60 days or more is already reported as unused, so don't repeat it.
-    if days < LOW_USE_DAYS or days >= UNUSED_DAYS:
-        return None
-
-    cost_since = subscription.monthly_cost() * days / 30.4
-    if cost_since < HIGH_COST_PER_USE:
-        return None
-
-    reason = ("You have used " + subscription.name + " once in the last "
-              + str(days) + " days, so that one use has cost you about "
-              + money(cost_since) + ".")
+    times = subscription.usageCount
+    paid = each * times
+    reason = ("You have used " + subscription.name + " " + str(times) + " time"
+              + ("" if times == 1 else "s") + " since " + subscription.usageCountSince
+              + ", and paid about " + money(paid) + " in that time, which is "
+              + money(each) + " each time.")
     return WasteFlag(subscription.subID, "high cost per use", reason,
                      subscription.monthly_cost())
 

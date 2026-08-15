@@ -34,19 +34,32 @@
   {% if checks %}
   <div class="card">
     <h2>Usage check</h2>
-    <p class="muted">SubTrack asks about each subscription every fortnight, because a bank
-       statement shows what you pay for but not what you actually use.</p>
-    {% for c in checks %}
-    <div class="bar-row">
-      <span class="bar-label">{{ c.name }}</span>
-      <span>Have you used this in the last 2 weeks?</span>
-      <form method="post" action="{{ url_for('check_usage', sub_id=c.subID) }}" class="inline">
-        <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
-        <button type="submit" name="answer" value="yes">Yes</button>
-        <button type="submit" name="answer" value="no" class="btn-secondary">No</button>
-      </form>
-    </div>
-    {% endfor %}
+    <p class="muted">Have you used these in the last 2 weeks? SubTrack asks every fortnight,
+       because a bank statement shows what you pay for but not what you actually use.</p>
+
+    <form class="wide" method="post" action="{{ url_for('check_usage') }}">
+      <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+      <input type="hidden" name="total" value="{{ checks|length }}">
+
+      {% for c in checks %}
+      <div class="bar-row">
+        <span class="bar-label">{{ c.name }}</span>
+        <input type="hidden" name="sub_{{ loop.index0 }}" value="{{ c.subID }}">
+        <label class="choice" for="yes_{{ loop.index0 }}">
+          <input type="radio" id="yes_{{ loop.index0 }}"
+                 name="answer_{{ loop.index0 }}" value="yes"> Yes
+        </label>
+        <label class="choice" for="no_{{ loop.index0 }}">
+          <input type="radio" id="no_{{ loop.index0 }}"
+                 name="answer_{{ loop.index0 }}" value="no"> No
+        </label>
+      </div>
+      {% endfor %}
+
+      <div class="actions">
+        <button type="submit">Save answers</button>
+      </div>
+    </form>
   </div>
   {% endif %}
 
@@ -58,19 +71,24 @@
          <span class="saving">${{ "%.2f"|format(total_saving * 12) }}</span> a year.</p>
       {% for f in flags %}
       <div class="alert">
-        <strong>{{ f.type }}</strong> — {{ f.name }}
+        <strong>{{ f.type|capitalize }}</strong> — {{ f.name }}
         <p>{{ f.reason }}</p>
         <p class="muted">Estimated saving
            <span class="saving">${{ "%.2f"|format(f.estimatedSaving) }}</span> a month.</p>
-        {% if f.type == "price rise" %}
         <div class="actions">
+          <form method="post" class="inline"
+                action="{{ url_for('cancel_subscription', sub_id=f.subID) }}">
+            <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
+            <button type="submit" class="btn-secondary">Mark as cancelled</button>
+          </form>
+          {% if f.type == "price rise" %}
           <form method="post" class="inline"
                 action="{{ url_for('confirm_price', sub_id=f.subID) }}">
             <input type="hidden" name="csrf_token" value="{{ session.csrf_token }}">
             <button type="submit" class="btn-secondary">I know, keep it</button>
           </form>
+          {% endif %}
         </div>
-        {% endif %}
       </div>
       {% endfor %}
       <p class="muted">These are suggestions based on your own data, not financial advice.

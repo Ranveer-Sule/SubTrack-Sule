@@ -22,7 +22,7 @@
     --danger:       #f85149;
 
     /* Shape & spacing */
-    --radius:       12px;
+    --radius:       10px;
     --radius-sm:    8px;
     --gap:          1rem;
     --maxw:         860px;
@@ -339,6 +339,22 @@ form.wide {
     width: 1.05rem;
     height: 1.05rem;
     margin-top: 0.15rem;
+    accent-color: var(--accent);
+}
+
+/* Yes / No option, kept on one line beside its radio button */
+.choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.choice input[type="radio"] {
+    margin: 0;
     accent-color: var(--accent);
 }
 

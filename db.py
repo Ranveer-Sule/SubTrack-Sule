@@ -18,6 +18,8 @@ LATER_COLUMNS = {
     "lastPriceConfirmed": "TEXT",
     "renewalDate": "TEXT",
     "lastChecked": "TEXT",
+    "usageCount": "INTEGER",
+    "usageCountSince": "TEXT",
 }
 
 
@@ -132,7 +134,8 @@ def get_subscriptions_for_export(user_id):
     conn = get_db()
     rows = conn.execute(
         "SELECT name, cost, billingCycle, category, startDate, status, lastUsed,"
-        " previousCost, priceLastChanged, lastPriceConfirmed, renewalDate"
+        " previousCost, priceLastChanged, lastPriceConfirmed, renewalDate,"
+        " usageCount, usageCountSince"
         " FROM subscriptions WHERE userID = ? ORDER BY name",
         (user_id,),
     ).fetchall()
@@ -244,11 +247,15 @@ def get_flags_by_user(user_id):
     return flags
 
 
+# COALESCE starts the count at 0 and the counting date at today for rows that have never been used, so an older subscription does not need a separate read first.
 def record_usage(sub_id, user_id, used_on):
     conn = get_db()
     conn.execute(
-        "UPDATE subscriptions SET lastUsed = ? WHERE subID = ? AND userID = ?",
-        (used_on, sub_id, user_id),
+        "UPDATE subscriptions SET lastUsed = ?,"
+        " usageCount = COALESCE(usageCount, 0) + 1,"
+        " usageCountSince = COALESCE(usageCountSince, ?)"
+        " WHERE subID = ? AND userID = ?",
+        (used_on, used_on, sub_id, user_id),
     )
     conn.commit()
     conn.close()
@@ -259,9 +266,11 @@ def record_usage_answer(sub_id, user_id, used, answered_on):
     conn = get_db()
     if used:
         conn.execute(
-            "UPDATE subscriptions SET lastUsed = ?, lastChecked = ?"
+            "UPDATE subscriptions SET lastUsed = ?, lastChecked = ?,"
+            " usageCount = COALESCE(usageCount, 0) + 1,"
+            " usageCountSince = COALESCE(usageCountSince, ?)"
             " WHERE subID = ? AND userID = ?",
-            (answered_on, answered_on, sub_id, user_id),
+            (answered_on, answered_on, answered_on, sub_id, user_id),
         )
     else:
         conn.execute(
@@ -323,7 +332,7 @@ def get_subscriptions_by_user(user_id):
     rows = conn.execute(
         "SELECT subID, name, cost, billingCycle, category, startDate, status,"
         " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
-        " renewalDate, lastChecked"
+        " renewalDate, lastChecked, usageCount, usageCountSince"
         " FROM subscriptions WHERE userID = ? ORDER BY name",
         (user_id,),
     ).fetchall()
@@ -340,7 +349,7 @@ def get_subscription(sub_id, user_id):
     row = conn.execute(
         "SELECT subID, name, cost, billingCycle, category, startDate, status,"
         " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
-        " renewalDate, lastChecked"
+        " renewalDate, lastChecked, usageCount, usageCountSince"
         " FROM subscriptions WHERE subID = ? AND userID = ?",
         (sub_id, user_id),
     ).fetchone()
@@ -356,6 +365,17 @@ def update_subscription(sub_id, user_id, name, cost, billing_cycle, category, st
         "UPDATE subscriptions SET name = ?, cost = ?, billingCycle = ?, category = ?,"
         " startDate = ?, status = ? WHERE subID = ? AND userID = ?",
         (name, cost, billing_cycle, category, start_date, status, sub_id, user_id),
+    )
+    conn.commit()
+    conn.close()
+
+
+def cancel_subscription(sub_id, user_id):
+    conn = get_db()
+    conn.execute(
+        "UPDATE subscriptions SET status = 'cancelled'"
+        " WHERE subID = ? AND userID = ?",
+        (sub_id, user_id),
     )
     conn.commit()
     conn.close()
