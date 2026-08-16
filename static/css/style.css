@@ -2,7 +2,7 @@
 :root {
     /* Surfaces */
     --bg:           #171a21;   /* page background */
-    --surface:      #232833;   /* cards / nav (panel) */
+    --surface:      #232833;   /* cards / header / nav (panel) */
     --surface-2:    #2b3240;   /* raised elements, inputs (panel-2) */
     --border:       #3d4654;   /* hairlines */
 
@@ -12,23 +12,23 @@
 
     /* Accent — light blue */
     --accent:       #8fd3ff;
-    --accent-hover: #b3e2ff;
+    --accent-hover: #d8f2ff;
     --accent-ink:   #07121d;   /* text on accent (blue-dark) */
-    --accent-soft:  rgba(143, 211, 255, 0.16);
+    --accent-soft:  rgba(143, 211, 255, 0.18);
 
     /* Feedback */
     --warn:         #e3b341;   /* alerts / flags */
     --warn-soft:    rgba(227, 179, 65, 0.14);
-    --danger:       #f85149;
+    --danger:       #e06c75;
 
     /* Shape & spacing */
     --radius:       10px;
     --radius-sm:    8px;
-    --gap:          1rem;
-    --maxw:         860px;
+    --gap:          12px;
+    --maxw:         1100px;
+    --nav-height:   60px;
 
     /* Effects */
-    --shadow:       0 8px 24px rgba(0, 0, 0, 0.35);
     --ring:         0 0 0 3px var(--accent-soft);
 }
 
@@ -37,6 +37,8 @@
 *,
 *::before,
 *::after {
+    margin: 0;
+    padding: 0;
     box-sizing: border-box;
 }
 
@@ -45,102 +47,161 @@ html {
 }
 
 body {
-    margin: 0;
     min-height: 100vh;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-                 Helvetica, Arial, sans-serif;
-    font-size: 16px;
+    font-family: sans-serif;
+    font-size: 15px;
     line-height: 1.6;
     color: var(--text);
-    background-color: var(--bg);
+    background: var(--bg);
+    /* Room for the fixed bottom navigation */
+    padding-bottom: var(--nav-height);
+}
+
+button,
+input,
+select,
+a {
+    transition: 0.2s ease;
 }
 
 
-/* 3. Navigation =========================================================== */
-nav {
-    position: sticky;
-    top: 0;
-    z-index: 10;
+/* 3. Header =============================================================== */
+header {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
-    padding: 0.75rem 1.25rem;
-    background-color: rgba(23, 26, 33, 0.9);
-    backdrop-filter: blur(8px);
+    gap: 10px;
+    padding: 16px 20px;
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
 }
 
-/* "SubTrack" wordmark, pushed left of the links */
-nav::before {
-    content: "SubTrack";
-    margin-right: auto;
-    padding: 0.4rem 0.2rem;
-    font-size: 1.05rem;
-    font-weight: 700;
+#logo {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    object-fit: contain;
+    display: block;
+}
+
+header h1 {
+    font-size: 22px;
+    color: var(--accent);
     letter-spacing: 0.3px;
-    color: var(--text);
+}
+
+/* Small text link kept to the right of the wordmark, e.g. Logout */
+.header-link {
+    margin-left: auto;
+    padding: 6px 14px;
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.header-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+
+/* 4. Bottom navigation ==================================================== */
+nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    display: flex;
+    justify-content: space-around;
+    padding: 8px 0;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
 }
 
 nav a {
-    padding: 0.45rem 0.85rem;
-    border-radius: var(--radius-sm);
-    font-size: 0.95rem;
-    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border-radius: var(--radius);
+    font-size: 13px;
     color: var(--text-muted);
     text-decoration: none;
-    transition: color 0.15s ease, background-color 0.15s ease;
 }
 
 nav a:hover {
-    color: var(--text);
-    background-color: var(--surface-2);
+    background: var(--surface-2);
+    color: var(--accent);
+}
+
+/* The page currently being viewed */
+nav a.nav-active {
+    color: var(--accent);
+    font-weight: 600;
+    background: rgba(143, 211, 255, 0.08);
+}
+
+nav svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    fill: currentColor;
 }
 
 
-/* 4. Layout =============================================================== */
+/* 5. Layout =============================================================== */
 main {
     max-width: var(--maxw);
     margin: 0 auto;
-    padding: 2.25rem 1.25rem 4rem;
+    padding: 16px 20px 24px;
 }
 
 main > h1 {
-    margin: 0 0 0.4rem;
-    font-size: 1.9rem;
-    line-height: 1.2;
-    letter-spacing: -0.01em;
+    font-size: 22px;
+    line-height: 1.3;
+    margin-bottom: 4px;
 }
 
 main > h1 + p {
-    margin-top: 0;
     color: var(--text-muted);
+    font-size: 14px;
 }
 
 main p {
-    margin: 0.6rem 0;
+    margin: 6px 0;
+}
+
+h2 {
+    font-size: 18px;
+    margin: 20px 0 10px;
+}
+
+a {
+    color: var(--accent);
 }
 
 
-/* 5. Components =========================================================== */
+/* 6. Components =========================================================== */
 
 /* Card ------------------------------------------------------------------- */
 .card {
     margin-bottom: var(--gap);
-    padding: 1.5rem;
-    background-color: var(--surface);
+    padding: 14px;
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow);
 }
 
 .card h2 {
     margin-top: 0;
+    font-size: 16px;
 }
 
 .card ol,
 .card ul {
-    margin: 0;
     padding-left: 1.25rem;
 }
 
@@ -151,9 +212,10 @@ main p {
 /* Muted helper text */
 .muted {
     color: var(--text-muted);
+    font-size: 13px;
 }
 
-/* Row of stat cards on the dashboard */
+/* Row of stat cards on the dashboard ------------------------------------- */
 .stats {
     display: flex;
     flex-wrap: wrap;
@@ -163,35 +225,47 @@ main p {
 
 .stats .card {
     flex: 1;
-    min-width: 160px;
+    min-width: 150px;
     margin-bottom: 0;
+    text-align: center;
 }
 
-/* Stat — big number, e.g. monthly spend --------------------------------- */
+/* Stat — big number, e.g. monthly spend */
 .stat {
-    font-size: 2.2rem;
+    font-size: 30px;
     font-weight: 700;
-    letter-spacing: -0.02em;
-    color: var(--text);
+    line-height: 1.2;
+    color: var(--accent);
+}
+
+.stat small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 400;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
 }
 
 /* Spend-by-category bar chart ------------------------------------------- */
 .bar-row {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    margin: 0.55rem 0;
+    gap: 12px;
+    margin: 10px 0;
+    font-size: 14px;
 }
 
 .bar-label {
     flex: 0 0 8rem;
-    font-size: 0.9rem;
-    color: var(--text-muted);
+    font-size: 14px;
+    font-weight: 600;
 }
 
 .bar {
     flex: 1;
-    height: 12px;
+    height: 10px;
     border: none;
     border-radius: 999px;
     background-color: var(--surface-2);
@@ -221,18 +295,12 @@ main p {
     font-variant-numeric: tabular-nums;
 }
 
-.stat small {
-    display: block;
-    font-size: 0.9rem;
-    font-weight: 400;
-    color: var(--text-muted);
-}
-
 /* Alert / waste flag ----------------------------------------------------- */
 .alert {
-    margin: 0.75rem 0;
-    padding: 0.85rem 1rem;
-    background-color: var(--warn-soft);
+    margin: 10px 0;
+    padding: 12px 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--warn);
     border-radius: var(--radius-sm);
 }
@@ -251,70 +319,73 @@ main p {
 button,
 input[type="submit"] {
     display: inline-block;
-    padding: 0.55rem 1.1rem;
+    padding: 10px 20px;
     font: inherit;
-    font-weight: 600;
+    font-size: 14px;
     color: var(--accent-ink);
-    background-color: var(--accent);
-    border: 1px solid transparent;
+    background: var(--accent);
+    border: none;
     border-radius: var(--radius-sm);
     text-decoration: none;
     cursor: pointer;
-    transition: background-color 0.15s ease, transform 0.05s ease;
 }
 
 .btn:hover,
 button:hover,
 input[type="submit"]:hover {
-    background-color: var(--accent-hover);
-}
-
-.btn:active,
-button:active {
-    transform: translateY(1px);
+    background: var(--accent-hover);
+    transform: translateY(-1px);
 }
 
 .btn-secondary {
     color: var(--text);
-    background-color: var(--surface-2);
-    border-color: var(--border);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
 }
 
 .btn-secondary:hover {
-    background-color: var(--border);
+    background: var(--surface-2);
+    border-color: var(--accent);
+    color: var(--accent);
 }
 
 /* Destructive action, e.g. permanently deleting an account */
 .btn-danger {
-    color: #fff;
-    background-color: var(--danger);
+    color: var(--text);
+    background: transparent;
+    border: 1px solid var(--border);
 }
 
 .btn-danger:hover {
-    background-color: #ff6a63;
+    background: var(--danger);
+    border-color: var(--danger);
+    color: #081018;
 }
 
 /* Flash messages --------------------------------------------------------- */
 .flashes {
-    margin: 0 0 1.5rem;
-    padding: 0.85rem 1rem 0.85rem 2.25rem;
+    margin-bottom: 16px;
+    padding: 12px 14px 12px 32px;
     list-style-position: inside;
-    background-color: var(--warn-soft);
+    font-size: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     border-left: 3px solid var(--warn);
     border-radius: var(--radius-sm);
 }
 
 /* Forms ------------------------------------------------------------------ */
 form {
-    max-width: 380px;
+    max-width: 400px;
 }
 
 /* Row of Edit / Delete actions on a subscription card */
 .actions {
     display: flex;
-    gap: 0.5rem;
+    flex-wrap: wrap;
+    gap: 8px;
     align-items: center;
-    margin-top: 1rem;
+    margin-top: 12px;
 }
 
 form.inline {
@@ -331,6 +402,8 @@ form.wide {
     align-items: flex-start;
     gap: 0.6rem;
     margin-bottom: 1rem;
+    font-size: 14px;
+    color: var(--text);
     line-height: 1.5;
 }
 
@@ -348,7 +421,7 @@ form.wide {
     align-items: center;
     gap: 0.35rem;
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 14px;
     color: var(--text);
     cursor: pointer;
 }
@@ -359,7 +432,7 @@ form.wide {
 }
 
 .candidate-name {
-    font-size: 1.05rem;
+    font-size: 15px;
     font-weight: 600;
     color: var(--text);
 }
@@ -376,25 +449,25 @@ form.wide {
 }
 
 input[type="file"]::file-selector-button {
-    margin-right: 0.75rem;
-    padding: 0.4rem 0.9rem;
+    margin-right: 12px;
+    padding: 8px 16px;
     font: inherit;
-    font-weight: 600;
+    font-size: 14px;
     color: var(--accent-ink);
-    background-color: var(--accent);
+    background: var(--accent);
     border: none;
     border-radius: var(--radius-sm);
     cursor: pointer;
 }
 
 input[type="file"]::file-selector-button:hover {
-    background-color: var(--accent-hover);
+    background: var(--accent-hover);
 }
 
 label {
     display: block;
-    margin-bottom: 0.3rem;
-    font-size: 0.9rem;
+    margin-bottom: 6px;
+    font-size: 13px;
     color: var(--text-muted);
 }
 
@@ -406,21 +479,33 @@ input[type="date"],
 input[type="file"],
 select {
     width: 100%;
-    margin-bottom: 1rem;
-    padding: 0.6rem 0.75rem;
+    margin-bottom: 14px;
+    padding: 10px 14px;
     font: inherit;
+    font-size: 15px;
     color: var(--text);
-    background-color: var(--surface-2);
+    background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--ring);
 }
 
 input::placeholder {
     color: var(--text-muted);
 }
 
+select {
+    cursor: pointer;
+}
 
-/* 6. Accessibility ======================================================== */
+
+/* 7. Accessibility ======================================================== */
 
 /* Visible keyboard focus (required by the spec) */
 a:focus-visible,
@@ -430,7 +515,6 @@ select:focus-visible,
 .btn:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-    box-shadow: var(--ring);
 }
 
 /* Respect users who prefer less motion */
@@ -438,25 +522,41 @@ select:focus-visible,
     * {
         transition: none !important;
     }
+
+    .btn:hover,
+    button:hover {
+        transform: none;
+    }
 }
 
 
-/* 7. Responsive =========================================================== */
+/* 8. Responsive =========================================================== */
 @media (max-width: 560px) {
-    nav {
-        padding: 0.6rem 0.9rem;
+    header {
+        padding: 12px 16px;
     }
 
-    nav::before {
-        width: 100%;
-        margin-bottom: 0.35rem;
+    header h1 {
+        font-size: 18px;
     }
 
     main {
-        padding: 1.5rem 1rem 3rem;
+        padding: 16px 16px 24px;
     }
 
-    main > h1 {
-        font-size: 1.5rem;
+    /* Icons stack above their labels so five links still fit */
+    nav a {
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 8px;
+        font-size: 11px;
+    }
+
+    .bar-row {
+        flex-wrap: wrap;
+    }
+
+    .bar-label {
+        flex: 1 0 100%;
     }
 }
