@@ -13,8 +13,11 @@
     </head>
     <body>
         <header>
-            <img id="logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="">
-            <h1>SubTrack</h1>
+            {# The logo and wordmark double as a home button. #}
+            <a class="home-link" href="{{ url_for('dashboard') if g.user_id else url_for('login') }}">
+                <img id="logo" src="{{ url_for('static', filename='icons/icon-192.png') }}" alt="">
+                <h1>SubTrack</h1>
+            </a>
             {% if g.user_id %}
                 <a class="header-link" href="{{ url_for('logout') }}">Logout</a>
             {% endif %}

@@ -75,6 +75,18 @@ header {
     border-bottom: 1px solid var(--border);
 }
 
+/* The logo and wordmark together act as a home button */
+.home-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+}
+
+.home-link:hover h1 {
+    color: var(--accent-hover);
+}
+
 #logo {
     width: 32px;
     height: 32px;
