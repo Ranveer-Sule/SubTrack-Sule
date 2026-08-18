@@ -15,6 +15,12 @@
     </div>
   </div>
 
+  {% if trial_count %}
+  <p class="muted">{{ trial_count }} free trial{{ '' if trial_count == 1 else 's' }}
+     {{ 'is' if trial_count == 1 else 'are' }} not counted above, because
+     {{ 'it costs' if trial_count == 1 else 'they cost' }} nothing yet.</p>
+  {% endif %}
+
   <div class="card">
     <h2>Spend by category</h2>
     <p class="muted">Monthly cost, largest first.</p>

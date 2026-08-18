@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS reminders (
     message     TEXT    NOT NULL,
     createdAt   TEXT    NOT NULL,
     seen        INTEGER NOT NULL DEFAULT 0,
+    subID       INTEGER,
     UNIQUE (userID, reminderKey),
     FOREIGN KEY (userID) REFERENCES users(userID)
 );

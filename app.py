@@ -230,7 +230,12 @@ def dashboard():
     monthly = 0.0
     by_category = {}
     active_count = 0
+    trial_count = 0
     for s in subs:
+        # A free trial costs nothing yet, so it is counted separately rather than added to the spend.
+        if s.status == "trial":
+            trial_count += 1
+            continue
         if s.status == "cancelled":
             continue
         monthly_cost = s.monthly_cost()
@@ -272,7 +277,7 @@ def dashboard():
                            active_count=active_count, categories=categories,
                            max_category=max_category, flags=flags,
                            renewals=renewals, total_saving=total_saving,
-                           checks=checks)
+                           checks=checks, trial_count=trial_count)
 
 
 @app.route("/subscriptions")
@@ -602,4 +607,4 @@ def file_too_large(error):
 if __name__ == "__main__":
     # ssl_context="adhoc" serves over HTTPS with a self-signed certificate.
     # threaded=True handles several browser connections at once (without it the dev server serves one at a time and pages can hang or time out).
-    app.run(debug=True, port=5500, ssl_context="adhoc", threaded=True)
+    app.run(debug=False, port=5500, ssl_context="adhoc", threaded=True)

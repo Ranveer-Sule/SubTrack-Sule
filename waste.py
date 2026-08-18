@@ -206,21 +206,24 @@ def generate_reminders(subscriptions, flags, today):
                        + subscription.billingCycle + ".")
             reminders.append({"reminderKey": "trial-" + str(subscription.subID)
                               + "-" + renewal.isoformat(),
-                              "type": "trial ending", "message": message})
+                              "type": "trial ending", "message": message,
+                              "subID": subscription.subID})
         else:
             message = (subscription.name + " renews " + when + " on "
                        + renewal.isoformat() + " for "
                        + money(subscription.cost) + ".")
             reminders.append({"reminderKey": "renewal-" + str(subscription.subID)
                               + "-" + renewal.isoformat(),
-                              "type": "renewal", "message": message})
+                              "type": "renewal", "message": message,
+                              "subID": subscription.subID})
 
     for flag in flags:
         # A trial ending already has its own reminder above, so don't say it twice.
         if flag.type == "trial ending":
             continue
         reminders.append({"reminderKey": "flag-" + str(flag.subID) + "-" + flag.type,
-                          "type": flag.type, "message": flag.reason})
+                          "type": flag.type, "message": flag.reason,
+                          "subID": flag.subID})
     return reminders
 
 

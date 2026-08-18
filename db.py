@@ -12,15 +12,20 @@ SESSION_HOURS = 12
 
 # Columns added later; SQLite has no "ADD COLUMN IF NOT EXISTS" so we check first.
 LATER_COLUMNS = {
-    "lastUsed": "TEXT",
-    "previousCost": "REAL",
-    "priceLastChanged": "TEXT",
-    "lastPriceConfirmed": "TEXT",
-    "renewalDate": "TEXT",
-    "lastChecked": "TEXT",
-    "usageCount": "INTEGER",
-    "usageCountSince": "TEXT",
-    "trialEndDate": "TEXT",
+    "subscriptions": {
+        "lastUsed": "TEXT",
+        "previousCost": "REAL",
+        "priceLastChanged": "TEXT",
+        "lastPriceConfirmed": "TEXT",
+        "renewalDate": "TEXT",
+        "lastChecked": "TEXT",
+        "usageCount": "INTEGER",
+        "usageCountSince": "TEXT",
+        "trialEndDate": "TEXT",
+    },
+    "reminders": {
+        "subID": "INTEGER",
+    },
 }
 
 
@@ -31,13 +36,27 @@ def get_db():
 
 
 def add_later_columns(conn):
-    existing = []
-    for row in conn.execute("PRAGMA table_info(subscriptions)"):
-        existing.append(row["name"])
-    for column in LATER_COLUMNS:
-        if column not in existing:
-            conn.execute("ALTER TABLE subscriptions ADD COLUMN "
-                         + column + " " + LATER_COLUMNS[column])
+    for table in LATER_COLUMNS:
+        existing = []
+        for row in conn.execute("PRAGMA table_info(" + table + ")"):
+            existing.append(row["name"])
+        for column in LATER_COLUMNS[table]:
+            if column not in existing:
+                conn.execute("ALTER TABLE " + table + " ADD COLUMN "
+                             + column + " " + LATER_COLUMNS[table][column])
+
+
+# Reminders saved before the subID column existed take it from their key, which is always type-subID-detail.
+def fill_reminder_sub_ids(conn):
+    rows = conn.execute(
+        "SELECT reminderID, reminderKey FROM reminders WHERE subID IS NULL"
+    ).fetchall()
+    for row in rows:
+        parts = row["reminderKey"].split("-")
+        if len(parts) < 2 or not parts[1].isdigit():
+            continue
+        conn.execute("UPDATE reminders SET subID = ? WHERE reminderID = ?",
+                     (int(parts[1]), row["reminderID"]))
 
 
 def init_db():
@@ -47,6 +66,7 @@ def init_db():
     with open(SEED_PATH) as f:
         conn.executescript(f.read())
     add_later_columns(conn)
+    fill_reminder_sub_ids(conn)
     conn.commit()
     conn.close()
 
@@ -178,6 +198,14 @@ def replace_flags_for_user(user_id, flags):
         " (SELECT subID FROM subscriptions WHERE userID = ?)",
         (user_id,),
     )
+    # Clear anything left pointing at a subscription that no longer exists.
+    conn.execute(
+        "DELETE FROM wasteFlags WHERE subID NOT IN (SELECT subID FROM subscriptions)"
+    )
+    conn.execute(
+        "DELETE FROM reminders WHERE subID IS NOT NULL"
+        " AND subID NOT IN (SELECT subID FROM subscriptions)"
+    )
     for flag in flags:
         conn.execute(
             "INSERT INTO wasteFlags (subID, type, reason, estimatedSaving)"
@@ -194,9 +222,9 @@ def add_reminders(user_id, reminders, created_at):
     for reminder in reminders:
         conn.execute(
             "INSERT OR IGNORE INTO reminders (userID, reminderKey, type, message,"
-            " createdAt, seen) VALUES (?, ?, ?, ?, ?, 0)",
+            " createdAt, seen, subID) VALUES (?, ?, ?, ?, ?, 0, ?)",
             (user_id, reminder["reminderKey"], reminder["type"],
-             reminder["message"], created_at),
+             reminder["message"], created_at, reminder["subID"]),
         )
     conn.commit()
     conn.close()
@@ -387,6 +415,12 @@ def update_subscription(sub_id, user_id, name, cost, billing_cycle, category,
     conn.close()
 
 
+# A duplicate reminder names the other subscriptions in its category, so it goes stale as soon as one of them is removed. Clearing them lets the next dashboard load write them again correctly.
+def clear_duplicate_reminders(conn, user_id):
+    conn.execute("DELETE FROM reminders WHERE userID = ? AND type = 'duplicate'",
+                 (user_id,))
+
+
 def cancel_subscription(sub_id, user_id):
     conn = get_db()
     conn.execute(
@@ -394,12 +428,18 @@ def cancel_subscription(sub_id, user_id):
         " WHERE subID = ? AND userID = ?",
         (sub_id, user_id),
     )
+    clear_duplicate_reminders(conn, user_id)
     conn.commit()
     conn.close()
 
 
+# The flags and reminders point back at this subscription, so they go first.
 def delete_subscription(sub_id, user_id):
     conn = get_db()
+    conn.execute("DELETE FROM wasteFlags WHERE subID = ?", (sub_id,))
+    conn.execute("DELETE FROM reminders WHERE subID = ? AND userID = ?",
+                 (sub_id, user_id))
+    clear_duplicate_reminders(conn, user_id)
     conn.execute(
         "DELETE FROM subscriptions WHERE subID = ? AND userID = ?",
         (sub_id, user_id),

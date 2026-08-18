@@ -41,7 +41,7 @@
     </select>
 
     {# Only shown once "trial" is chosen above. Hidden by default so the page is right before the script runs. #}
-    <div id="trial-field" class="hidden">
+    <div id="trial-field" class="{{ '' if subscription and subscription.status == 'trial' else 'hidden' }}">
       <label for="trial_end_date">Trial end date</label>
       <input type="date" id="trial_end_date" name="trial_end_date"
              value="{{ subscription.trialEndDate if subscription else '' }}">
