@@ -29,6 +29,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
     lastChecked       TEXT,
     usageCount        INTEGER,
     usageCountSince   TEXT,
+    trialEndDate      TEXT,
     FOREIGN KEY (userID) REFERENCES users(userID)
 );
 

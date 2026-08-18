@@ -84,11 +84,11 @@ def trial_flag(subscription, today):
     if subscription.status != "trial":
         return None
 
-    renewal = subscription.next_renewal(today)
-    if renewal is None:
+    ends = subscription.trial_ends(today)
+    if ends is None:
         return None
 
-    days = (renewal - today).days
+    days = (ends - today).days
     if days < 0 or days > TRIAL_WARNING_DAYS:
         return None
 
@@ -187,7 +187,11 @@ def generate_reminders(subscriptions, flags, today):
         if subscription.status == "cancelled":
             continue
 
-        renewal = subscription.next_renewal(today)
+        # A trial is dated by when the free period ends, everything else by its next charge.
+        if subscription.status == "trial":
+            renewal = subscription.trial_ends(today)
+        else:
+            renewal = subscription.next_renewal(today)
         if renewal is None:
             continue
         days = (renewal - today).days

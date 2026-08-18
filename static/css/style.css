@@ -387,6 +387,12 @@ input[type="submit"]:hover {
 }
 
 /* Forms ------------------------------------------------------------------ */
+
+/* Used by app.js to show a field only when it applies */
+.hidden {
+    display: none;
+}
+
 form {
     max-width: 400px;
 }

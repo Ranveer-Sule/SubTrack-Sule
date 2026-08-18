@@ -4,3 +4,20 @@ if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("/sw.js");
     });
 }
+
+// The trial end date only makes sense for a trial, so it is only shown when the status dropdown says trial. Pages without that dropdown are skipped.
+const statusBox = document.getElementById("status");
+const trialField = document.getElementById("trial-field");
+
+if (statusBox && trialField) {
+    function showTrialField() {
+        if (statusBox.value === "trial") {
+            trialField.classList.remove("hidden");
+        } else {
+            trialField.classList.add("hidden");
+        }
+    }
+
+    statusBox.addEventListener("change", showTrialField);
+    showTrialField();
+}

@@ -20,6 +20,7 @@ LATER_COLUMNS = {
     "lastChecked": "TEXT",
     "usageCount": "INTEGER",
     "usageCountSince": "TEXT",
+    "trialEndDate": "TEXT",
 }
 
 
@@ -135,7 +136,7 @@ def get_subscriptions_for_export(user_id):
     rows = conn.execute(
         "SELECT name, cost, billingCycle, category, startDate, status, lastUsed,"
         " previousCost, priceLastChanged, lastPriceConfirmed, renewalDate,"
-        " usageCount, usageCountSince"
+        " usageCount, usageCountSince, trialEndDate"
         " FROM subscriptions WHERE userID = ? ORDER BY name",
         (user_id,),
     ).fetchall()
@@ -303,14 +304,27 @@ def get_merchant_by_name(name):
 
 
 def create_subscription(user_id, name, cost, billing_cycle, category, start_date,
-                        status, previous_cost=None, price_last_changed=None):
+                        status, previous_cost=None, price_last_changed=None,
+                        trial_end_date=None):
     conn = get_db()
     conn.execute(
         "INSERT INTO subscriptions (userID, name, cost, billingCycle, category,"
-        " startDate, status, previousCost, priceLastChanged)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        " startDate, status, previousCost, priceLastChanged, trialEndDate)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (user_id, name, cost, billing_cycle, category, start_date, status,
-         previous_cost, price_last_changed),
+         previous_cost, price_last_changed, trial_end_date),
+    )
+    conn.commit()
+    conn.close()
+
+
+# The free period is over, so the subscription is now being paid for.
+def end_trial(sub_id, user_id):
+    conn = get_db()
+    conn.execute(
+        "UPDATE subscriptions SET status = 'active'"
+        " WHERE subID = ? AND userID = ?",
+        (sub_id, user_id),
     )
     conn.commit()
     conn.close()
@@ -332,7 +346,7 @@ def get_subscriptions_by_user(user_id):
     rows = conn.execute(
         "SELECT subID, name, cost, billingCycle, category, startDate, status,"
         " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
-        " renewalDate, lastChecked, usageCount, usageCountSince"
+        " renewalDate, lastChecked, usageCount, usageCountSince, trialEndDate"
         " FROM subscriptions WHERE userID = ? ORDER BY name",
         (user_id,),
     ).fetchall()
@@ -349,7 +363,7 @@ def get_subscription(sub_id, user_id):
     row = conn.execute(
         "SELECT subID, name, cost, billingCycle, category, startDate, status,"
         " lastUsed, previousCost, priceLastChanged, lastPriceConfirmed,"
-        " renewalDate, lastChecked, usageCount, usageCountSince"
+        " renewalDate, lastChecked, usageCount, usageCountSince, trialEndDate"
         " FROM subscriptions WHERE subID = ? AND userID = ?",
         (sub_id, user_id),
     ).fetchone()
@@ -359,12 +373,15 @@ def get_subscription(sub_id, user_id):
     return models.Subscription(row)
 
 
-def update_subscription(sub_id, user_id, name, cost, billing_cycle, category, start_date, status):
+def update_subscription(sub_id, user_id, name, cost, billing_cycle, category,
+                        start_date, status, trial_end_date=None):
     conn = get_db()
     conn.execute(
         "UPDATE subscriptions SET name = ?, cost = ?, billingCycle = ?, category = ?,"
-        " startDate = ?, status = ? WHERE subID = ? AND userID = ?",
-        (name, cost, billing_cycle, category, start_date, status, sub_id, user_id),
+        " startDate = ?, status = ?, trialEndDate = ?"
+        " WHERE subID = ? AND userID = ?",
+        (name, cost, billing_cycle, category, start_date, status,
+         trial_end_date, sub_id, user_id),
     )
     conn.commit()
     conn.close()

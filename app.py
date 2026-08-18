@@ -11,6 +11,7 @@ from flask import (
 
 import db
 import detect
+import models
 import waste
 
 app = Flask(__name__)
@@ -127,6 +128,7 @@ def read_subscription_form():
         "category": request.form.get("category", "").strip(),
         "startDate": request.form.get("start_date", "").strip(),
         "status": request.form.get("status", "active"),
+        "trialEndDate": request.form.get("trial_end_date", "").strip(),
     }
     try:
         cost = float(values["cost"].replace("$", "").replace(",", ""))
@@ -142,7 +144,14 @@ def read_subscription_form():
         error = "Choose a billing cycle."
     elif values["status"] not in STATUSES:
         error = "Choose a status."
+    elif values["status"] == "trial" and not values["trialEndDate"]:
+        error = "Trial end date is required."
+    elif values["status"] == "trial" and models.parse_date(values["trialEndDate"]) is None:
+        error = "Trial end date is not a valid date."
     else:
+        # A date left over from when it was a trial should not stay on a subscription that isn't one.
+        if values["status"] != "trial":
+            values["trialEndDate"] = ""
         # If the category is blank, fill it from the merchant dictionary.
         if not values["category"]:
             merchant = db.get_merchant_by_name(values["name"])
@@ -240,6 +249,13 @@ def dashboard():
         if renewal is not None and s.renewalDate != renewal.isoformat():
             db.update_renewal_date(s.subID, g.user_id, renewal.isoformat())
 
+        # A trial whose end date has passed is now a paid subscription.
+        if s.status == "trial":
+            ends = models.parse_date(s.trialEndDate)
+            if ends is not None and ends < today:
+                db.end_trial(s.subID, g.user_id)
+                s.status = "active"
+
     new_flags = waste.generate_flags(subs, today)
     db.replace_flags_for_user(g.user_id, new_flags)
     db.add_reminders(g.user_id, waste.generate_reminders(subs, new_flags, today),
@@ -281,7 +297,8 @@ def add_subscription():
                                    cycles=CYCLES, statuses=STATUSES)
         db.create_subscription(g.user_id, values["name"], cost,
                                values["billingCycle"], values["category"],
-                               values["startDate"], values["status"])
+                               values["startDate"], values["status"],
+                               trial_end_date=values["trialEndDate"])
         flash("Subscription added.")
         return safe_redirect(url_for("subscriptions"))
 
@@ -309,7 +326,8 @@ def edit_subscription(sub_id):
                                    cycles=CYCLES, statuses=STATUSES)
         db.update_subscription(sub_id, g.user_id, values["name"], cost,
                                values["billingCycle"], values["category"],
-                               values["startDate"], values["status"])
+                               values["startDate"], values["status"],
+                               values["trialEndDate"])
         flash("Subscription updated.")
         return safe_redirect(url_for("subscriptions"))
 
@@ -542,7 +560,7 @@ def export_data():
     writer.writerow(["name", "cost", "billingCycle", "category", "startDate",
                      "status", "lastUsed", "previousCost", "priceLastChanged",
                      "lastPriceConfirmed", "renewalDate", "usageCount",
-                     "usageCountSince"])
+                     "usageCountSince", "trialEndDate"])
     for sub in db.get_subscriptions_for_export(g.user_id):
         writer.writerow(list(sub))
 

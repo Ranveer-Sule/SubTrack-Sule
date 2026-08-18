@@ -52,6 +52,7 @@ class Subscription:
         self.lastChecked = row["lastChecked"]
         self.usageCount = row["usageCount"]
         self.usageCountSince = row["usageCountSince"]
+        self.trialEndDate = row["trialEndDate"]
 
     # Every cycle converted to a monthly figure so costs can be compared fairly.
     def monthly_cost(self):
@@ -82,6 +83,13 @@ class Subscription:
         if last_used is None:
             return None
         return (today - last_used).days
+
+    # When the free period runs out. Older trials saved before this field existed fall back to the old guess of one billing cycle after the start date.
+    def trial_ends(self, today):
+        ends = parse_date(self.trialEndDate)
+        if ends is not None:
+            return ends
+        return self.next_renewal(today)
 
     # What each recorded use has actually cost. Returns None while there is not enough real data to divide by, so the figure is never guessed.
     def cost_per_use(self, today):
