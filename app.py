@@ -407,22 +407,14 @@ def record_usage(sub_id):
     return safe_redirect(url_for("subscriptions"))
 
 
-@app.route("/subscriptions/cancel/<int:sub_id>", methods=["POST"])
-def cancel_subscription(sub_id):
-    if g.user_id is None:
-        return safe_redirect(url_for("login"))
-    db.cancel_subscription(sub_id, g.user_id)
-    flash("Marked as cancelled. It no longer counts towards your spending.")
-    return safe_redirect(url_for("dashboard"))
-
-
 @app.route("/subscriptions/delete/<int:sub_id>", methods=["POST"])
 def delete_subscription(sub_id):
     if g.user_id is None:
         return safe_redirect(url_for("login"))
     db.delete_subscription(sub_id, g.user_id)
     flash("Subscription deleted.")
-    return safe_redirect(url_for("subscriptions"))
+    # Deleting from a waste alert should land back on the dashboard, and safe_redirect refuses any target that is not a page of this app.
+    return safe_redirect(request.form.get("next", url_for("subscriptions")))
 
 
 @app.route("/import", methods=["GET", "POST"])

@@ -421,18 +421,6 @@ def clear_duplicate_reminders(conn, user_id):
                  (user_id,))
 
 
-def cancel_subscription(sub_id, user_id):
-    conn = get_db()
-    conn.execute(
-        "UPDATE subscriptions SET status = 'cancelled'"
-        " WHERE subID = ? AND userID = ?",
-        (sub_id, user_id),
-    )
-    clear_duplicate_reminders(conn, user_id)
-    conn.commit()
-    conn.close()
-
-
 # The flags and reminders point back at this subscription, so they go first.
 def delete_subscription(sub_id, user_id):
     conn = get_db()
