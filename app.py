@@ -8,6 +8,7 @@ from flask import (
     Flask, render_template, request, redirect, url_for, session, flash, abort,
     g, Response
 )
+from werkzeug.serving import WSGIRequestHandler
 
 import db
 import detect
@@ -77,7 +78,11 @@ def set_security_headers(response):
     response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Content-Security-Policy"] = "default-src 'self'"
+    # base-uri, form-action and frame-ancestors do not fall back to default-src, so they have to be stated or they are left unset.
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; base-uri 'self'; form-action 'self';"
+        " frame-ancestors 'none'"
+    )
     response.headers["Referrer-Policy"] = "no-referrer"
     return response
 
@@ -596,7 +601,14 @@ def file_too_large(error):
     return safe_redirect(url_for("import_csv"))
 
 
+# The development server otherwise replies with its exact Werkzeug and Python version, which tells an attacker which known weaknesses to try.
+class QuietRequestHandler(WSGIRequestHandler):
+    def version_string(self):
+        return "SubTrack"
+
+
 if __name__ == "__main__":
     # ssl_context="adhoc" serves over HTTPS with a self-signed certificate.
     # threaded=True handles several browser connections at once (without it the dev server serves one at a time and pages can hang or time out).
-    app.run(debug=False, port=5500, ssl_context="adhoc", threaded=True)
+    app.run(debug=False, port=5500, ssl_context="adhoc", threaded=True,
+            request_handler=QuietRequestHandler)
